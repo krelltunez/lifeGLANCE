@@ -99,6 +99,7 @@ export default function MilestoneDetail({ milestone: m, onClose, onEdit, onDelet
   // decrypt it (cached in-memory) and use it as the <video poster>, replacing the
   // default blank "big play button" with the captured frame.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- no thumbnail: clear the last poster
     if (m.media_type !== 'video' || !isRealBlobHash(m.thumbnail_id)) { setPosterUrl(null); return }
     let objectUrl, cancelled = false
     fetchThumbnailBytes(m.thumbnail_id).then(bytes => {

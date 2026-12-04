@@ -160,6 +160,7 @@ export default function ChapterSheet({ onSave, onClose, onDelete, existing, mile
     return milestones
       .filter(m => { const d = new Date(m.date); return d >= startDate && d <= effectiveEndDate })
       .sort((a, b) => new Date(a.date) - new Date(b.date))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the ISO strings stand in for the Dates, which are new every render
   }, [startIso, endIso, ongoing, milestones])
 
   const inRangeIds = useMemo(() => new Set(inRange.map(m => m.id)), [inRange])
@@ -173,6 +174,7 @@ export default function ChapterSheet({ onSave, onClose, onDelete, existing, mile
 
   useEffect(() => {
     if (isEdit) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new date range re-selects the milestones inside it (new chapters only)
     setCheckedIds(new Set(inRange.map(m => m.id)))
   }, [inRange, isEdit])
 

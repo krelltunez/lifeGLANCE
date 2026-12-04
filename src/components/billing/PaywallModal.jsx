@@ -53,6 +53,7 @@ export default function PaywallModal({ mode = 'gate', billing, onClose }) {
   // notice (or silence) and clear the spinner state.
   useEffect(() => {
     if (!billingEvent) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- billingEvent is a one-shot event: consume it, then clear it
     setPurchasing(false)
     setRestoring(false)
     setNotice(noticeFor(billingEvent, t))

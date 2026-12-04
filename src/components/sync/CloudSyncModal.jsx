@@ -146,6 +146,7 @@ export default function CloudSyncModal({ syncStatus, syncError, syncHalted, last
   // The 1s tick drives the countdown; the read is memory-only.
   const [vaultBackoff, setVaultBackoff] = useState(null)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- no vault, no backoff to show
     if (!vaultConfigured) { setVaultBackoff(null); return }
     const tick = () => {
       const engine = getDbSyncEngine()?.engine
