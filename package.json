@@ -37,10 +37,10 @@
     "test:electron-smoke": "node e2e/electron-smoke.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^8.4.0",
-    "@capacitor/core": "^8.4.0",
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/core": "^8.5.3",
     "@capacitor/filesystem": "8.1.2",
-    "@capacitor/ios": "^8.4.0",
+    "@capacitor/ios": "^8.5.3",
     "@capacitor/share": "8.0.1",
     "@glance-apps/billing": "0.2.4",
     "@glance-apps/intents": "1.4.0",
@@ -77,7 +77,7 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
-    "@capacitor/cli": "^8.4.0",
+    "@capacitor/cli": "^8.5.3",
     "@electron/notarize": "^3.1.2",
     "@eslint/js": "^9.39.4",
     "@fontsource/courier-prime": "^5.3.0",
