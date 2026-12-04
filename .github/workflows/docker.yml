@@ -13,8 +13,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Runs on every push and PR. Fails on lint errors; warnings are advisory and
-  # do not gate the build (see eslint.config.js).
+  # Runs on every push and PR: the dependency audit, ESLint and the unit tests.
+  # Fails on lint errors; warnings are advisory and do not gate the build (see
+  # eslint.config.js). The job keeps its `lint` id so required checks still match.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -30,8 +31,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # `npm audit` over the lockfile. Fails only on advisories not already
+      # triaged in scripts/audit-check.mjs.
+      - name: Audit dependencies
+        run: npm run audit
+
       - name: Run ESLint
         run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
 
   # Runs on every push and PR to verify the image builds and passes the
   # WebDAV round-trip test before anything reaches GHCR.
