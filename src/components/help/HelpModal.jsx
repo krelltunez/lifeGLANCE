@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { version as VERSION } from '../../../package.json'
 
+// Build timestamp injected by Vite (see vite.config.js). Falls back to the
+// time the module loaded if the constant isn't defined (e.g. outside a Vite
+// build): read once here, not on every render.
+const BUILT_AT = new Date(typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : Date.now())
+
 function fmtBytes(n) {
   if (n == null) return '—'
   if (n < 1024)        return `${n} B`
@@ -42,9 +47,7 @@ export default function HelpModal({ onClose, onOpenShortcuts }) {
 
   const idbEst = useIndexedDBEstimate()
 
-  // Build timestamp injected by Vite (see vite.config.js). Falls back to now if
-  // the constant isn't defined (e.g. outside a Vite build).
-  const built = new Date(typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : Date.now())
+  const built = BUILT_AT
   const dateStr = built.toLocaleDateString(i18n.language, { year: 'numeric', month: 'long', day: 'numeric' })
   const timeStr = built.toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' })
 

@@ -84,6 +84,7 @@ export default function AddMilestoneSheet({ onSave, onClose, existing, draft = n
   React.useEffect(() => {
     if (isEdit) return
     const overlapIds = new Set(overlappingChapters.map(c => c.id))
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new date re-picks the overlapping chapters (new milestones only)
     setSelectedChapterIds(
       drilledChapter && overlapIds.has(drilledChapter.id)
         ? new Set([drilledChapter.id])
@@ -110,6 +111,7 @@ export default function AddMilestoneSheet({ onSave, onClose, existing, draft = n
 
   React.useEffect(() => {
     if (isEdit) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new date clears the chapters marked to close
     setCloseChapterIds(new Set())
   }, [closableChapters, isEdit])
 
@@ -149,6 +151,7 @@ export default function AddMilestoneSheet({ onSave, onClose, existing, draft = n
   React.useEffect(() => {
     if (existing?.date) {
       const d = new Date(existing.date)
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- edit mode fills the date fields from the milestone once, on open
       setMonth(String(d.getUTCMonth() + 1))
       setDay(String(d.getUTCDate()))
       setYear(String(d.getUTCFullYear()))
@@ -158,6 +161,7 @@ export default function AddMilestoneSheet({ onSave, onClose, existing, draft = n
   React.useEffect(() => {
     if (recurrence && year.length >= 4) {
       const base = Number(year)
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a recurring milestone's end year follows its start year
       setRecEndYear(y => {
         const current = Number(y)
         const def = Math.max(base, new Date().getFullYear()) + 3

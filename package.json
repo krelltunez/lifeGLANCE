@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "build:mobile": "vite build && cap sync && node scripts/fix-spm-platform.mjs",
     "build:ios": "npm run build && cap sync ios && node scripts/fix-spm-platform.mjs && node scripts/sync-ios-version.mjs",
@@ -62,11 +62,11 @@
     "xcode": {
       "uuid": "^11.1.1"
     },
-    "rimraf@4": {
-      "glob": "^13.0.6"
+    "rimraf": {
+      "glob": "^14.0.6"
     },
     "workbox-build": {
-      "glob": "^13.0.6",
+      "glob": "^14.0.6",
       "source-map": "^0.8.0",
       "source-map-support": {
         "source-map": "^0.6.1"
@@ -78,7 +78,9 @@
     "terser": "^5.51.4",
     "serialize-javascript": ">=7.1.3",
     "brace-expansion@1": "^1.1.21",
-    "@xmldom/xmldom@0.9": "^0.9.12"
+    "@xmldom/xmldom@0.9": "^0.9.12",
+    "minimatch@9": "^11.0.10",
+    "minimatch@10": "^11.0.10"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

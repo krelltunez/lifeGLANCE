@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as audio from '../utils/audio'
 import { acquireWakeLock, releaseWakeLock } from '../utils/wakeLock'
 
@@ -41,17 +41,20 @@ export function useIdleMode({
   const [currentEvent, setCurrentEvent] = useState(null)
 
   // Refs keep the once-registered listeners/timers reading fresh values.
+  // Refreshed after every commit, before any effect or timer can read them.
   const activeRef  = useRef(false)
   const eventsRef  = useRef(events)
   const blockedRef = useRef(blocked)
   const enabledRef = useRef(enabled)
   const timeoutRef = useRef(timeoutMs)
   const cbRef      = useRef({ onEnter, onHop, onExit, dwellFor })
-  eventsRef.current  = events
-  blockedRef.current = blocked
-  enabledRef.current = enabled
-  timeoutRef.current = timeoutMs
-  cbRef.current      = { onEnter, onHop, onExit, dwellFor }
+  useLayoutEffect(() => {
+    eventsRef.current  = events
+    blockedRef.current = blocked
+    enabledRef.current = enabled
+    timeoutRef.current = timeoutMs
+    cbRef.current      = { onEnter, onHop, onExit, dwellFor }
+  })
 
   const hopTimer  = useRef(null)
   const idleTimer = useRef(null)

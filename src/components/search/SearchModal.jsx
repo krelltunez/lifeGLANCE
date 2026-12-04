@@ -18,6 +18,7 @@ export default function SearchModal({ milestones, chapters = [], onSelect, onClo
       ).slice(0, 8)
     : []
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a new query starts the highlight from the top
   useEffect(() => { setHighlighted(0) }, [trimmed])
 
   function handleKeyDown(e) {

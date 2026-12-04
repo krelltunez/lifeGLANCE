@@ -18,6 +18,7 @@ export function useTypewriter(text, {
   useEffect(() => {
     if (!active) return
     cancelled.current = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new text restarts the typing from empty
     setDisplayed('')
     setDone(false)
 
@@ -60,6 +61,7 @@ export function useCountUp(target, { duration = 1200, active = false } = {}) {
 
   useEffect(() => {
     if (!active || target === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- inactive or nothing to count: back to 0
       setValue(0)
       return
     }

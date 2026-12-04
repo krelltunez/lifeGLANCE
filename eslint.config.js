@@ -61,9 +61,11 @@ export default [
       'react-hooks/rules-of-hooks': 'error',
       // The rest of eslint-plugin-react-hooks@7's recommended set is the new
       // React-Compiler advisory tier. It flags idiomatic-but-discouraged
-      // patterns (keep-ref-fresh-during-render in useIdleMode, setState in
-      // typewriter effects) rather than outright bugs, so surface it as
-      // warnings instead of gating CI on a working-code refactor.
+      // patterns (setState in an effect that resets a form, a memo keyed on
+      // stand-ins) rather than outright bugs, so these stay warnings. But
+      // `npm run lint` allows none (--max-warnings 0): a new one is fixed, or
+      // marked where the pattern is deliberate with
+      // `// eslint-disable-next-line <rule> -- <why>`, as the existing ones are.
       'react-hooks/exhaustive-deps': 'warn',
       'react-hooks/set-state-in-effect': 'warn',
       'react-hooks/refs': 'warn',

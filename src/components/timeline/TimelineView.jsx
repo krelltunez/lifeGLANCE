@@ -301,7 +301,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     if (!vaultSkipped?.at || vaultSkipped.at === lastVaultSkipAtRef.current) return
     lastVaultSkipAtRef.current = vaultSkipped.at
     showToast(ts('vaultSkippedToast', { count: vaultSkipped.count }), 'error')
-  }, [vaultSkipped])
+  }, [vaultSkipped, ts])
 
   // Re-read categories/birthday after a GLANCEvault sync applied new bundle
   // values to storage. These live in component state (unlike milestones/chapters,
@@ -350,7 +350,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     }
     window.addEventListener('lifeglance:restored', onRestored)
     return () => window.removeEventListener('lifeglance:restored', onRestored)
-  }, [])
+  }, [ts])
 
   // Apply font size globally
   useEffect(() => {
@@ -507,6 +507,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   // Restrict text size: big/bigger cards overflow the axis on short screens.
   useEffect(() => {
     if (ultraCompact && (textSize === 'big' || textSize === 'bigger')) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- short screens cannot fit big text: correct the stored setting
       setTextSize('normal')
     }
   }, [ultraCompact, textSize])
@@ -626,9 +627,11 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
 
   // Clamp indices when lists shrink
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keep the index inside the list when it shrinks
     setPastIdx(i => Math.min(i, Math.max(0, past.length - 1)))
   }, [past.length])
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keep the index inside the list when it shrinks
     setFutureIdx(i => Math.min(i, Math.max(0, future.length - 1)))
   }, [future.length])
 
@@ -1035,7 +1038,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, []) // stable — reads fresh values from keyStateRef
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- stable: reads fresh values from keyStateRef
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
   function fmtBytes(n) {
@@ -1940,9 +1943,10 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   }, [idle.active])
 
   // If the user leaves fullscreen during the tour (e.g. Esc), end the tour too.
+  const { active: idleActive, stop: idleStop } = idle
   useEffect(() => {
     const onFsChange = () => {
-      if (!isFullscreen() && enteredFsRef.current && idle.active) idle.stop()
+      if (!isFullscreen() && enteredFsRef.current && idleActive) idleStop()
     }
     document.addEventListener('fullscreenchange', onFsChange)
     document.addEventListener('webkitfullscreenchange', onFsChange)
@@ -1950,7 +1954,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
       document.removeEventListener('fullscreenchange', onFsChange)
       document.removeEventListener('webkitfullscreenchange', onFsChange)
     }
-  }, [idle.active, idle.stop])
+  }, [idleActive, idleStop])
 
   // Close the watch menu on any outside click.
   useEffect(() => {
@@ -1970,6 +1974,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   const idleHasPhoto = !!idle.currentEvent?.has_photo
   const idlePhotoId = idle.currentEvent?.photo_id
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- no photo at this stop: clear the last one
     if (!idle.active || !idleHasPhoto || !idleEventId) { setIdlePhotoUrl(null); return }
     let url, cancelled = false
     const show = (blob) => {
@@ -2302,7 +2307,6 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
             birthday={lifeBirthday}
             deathDate={lifeDeath}
             newlyAddedId={newlyAddedId}
-            ultraCompact={ultraCompact}
           />
         </div>
 

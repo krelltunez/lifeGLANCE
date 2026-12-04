@@ -64,7 +64,7 @@ function wrapTitle(text, maxChars) {
 }
 
 const Timeline = forwardRef(function Timeline(
-  { milestones, chapters = [], zoom, textSize = 'normal', onMilestoneClick, onChapterClick, onChapterDoubleClick, customHalfMs = 0, highlightedIds, highlightScale = 1.06, panMs, onPanMs, onPinch, viewMode = 'all', onClusterClick, clustering = true, birthday = '', deathDate = '', newlyAddedId = null, ultraCompact = false, chapterLanes = false, swimlanes = false, categories = [] },
+  { milestones, chapters = [], zoom, textSize = 'normal', onMilestoneClick, onChapterClick, onChapterDoubleClick, customHalfMs = 0, highlightedIds, highlightScale = 1.06, panMs, onPanMs, onPinch, viewMode = 'all', onClusterClick, clustering = true, birthday = '', deathDate = '', newlyAddedId = null, chapterLanes = false, swimlanes = false, categories = [] },
   ref
 ) {
   const { t, i18n } = useTranslation('timeline')
@@ -252,7 +252,7 @@ const Timeline = forwardRef(function Timeline(
   // Swimlanes (issue #408, phase 2) put milestones in category lanes too, so
   // nothing hangs below the axis: it sits at the bottom, as in compact layout.
   const swim = chapterLanes && swimlanes
-  // ultraCompact + compactLayout (≤900px): axis pinned 40px from bottom so
+  // compactLayout (≤900px): axis pinned 40px from bottom so
   //   cards maximise space above and axis sits just above the minimap bar.
   //   Floor at 193 prevents card overflow at very small heights.
   // normal: axis centred.
