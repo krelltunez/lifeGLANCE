@@ -15,6 +15,7 @@ import { icloudTransport } from './sync/icloud'
 import ICloudFirstRunModal from './components/sync/ICloudFirstRunModal'
 import { initDbSyncEngine, getDbSyncEngine } from './sync/dbSync'
 import { FILE_CRYPTO_CONFIG } from './sync/cryptoConfig.js'
+import { initSessionKey } from '@glance-apps/sync'
 import { combineTierErrors } from './sync/status'
 import { useVaultEventStream } from './hooks/useVaultEventStream'
 import { drainIntentsNow } from './hooks/useIntentPoller'
@@ -232,11 +233,9 @@ export default function App() {
         // Restore encryption session key from IDB so the passphrase prompt
         // only appears when the key genuinely isn't stored (first setup or
         // new device), not on every page load.
-        import('@glance-apps/sync').then(({ initSessionKey }) => {
-          // Shared file-tier crypto config: carries the SecureStore key hooks
-          // on native shells (either/or with IndexedDB — see cryptoConfig.js).
-          initSessionKey({ ...FILE_CRYPTO_CONFIG })
-        })
+        // Shared file-tier crypto config: carries the SecureStore key hooks
+        // on native shells (either/or with IndexedDB — see cryptoConfig.js).
+        initSessionKey({ ...FILE_CRYPTO_CONFIG })
       })
       .catch((err) => {
         console.error('DB init failed:', err)

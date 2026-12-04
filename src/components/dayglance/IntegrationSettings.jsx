@@ -8,6 +8,7 @@ import { AllowAddressButton } from '../sync/PrivateAddress'
 import { directAccessTransport } from '../../sync/directAccess.js'
 import DirectAccessFileRow from '../sync/DirectAccessFileRow.jsx'
 import { icloudBridge } from '../../native/icloud.js'
+import { setSyncPassphrase } from '@glance-apps/sync'
 
 const PROXY_URL = import.meta.env.VITE_WEBDAV_PROXY_URL ?? '/api/webdav-proxy'
 
@@ -145,7 +146,6 @@ export default function IntegrationSettings() {
     setDaStatus('saving')
     setDaMsg('')
     try {
-      const { setSyncPassphrase } = await import('@glance-apps/sync')
       setSyncPassphrase(daPassphrase)
       const r = await resolveDirectAccessKey()
       if (!r.key) throw new Error('no key')

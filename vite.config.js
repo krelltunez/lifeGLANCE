@@ -5,6 +5,14 @@ import { readFileSync } from 'node:fs'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
+// Workbox precaches no file larger than this (its own default, written out
+// here), and a chunk over it silently drops out of the offline copy. That,
+// not Vite's generic 500 kB download hint, is the size that matters for this
+// app: the bundle is precached by the service worker and loaded from disk in
+// the native and desktop shells. So the chunk-size warning fires at the same
+// line (Vite counts it in units of 1000 bytes).
+const PRECACHE_MAX_BYTES = 2 * 1024 * 1024
+
 // Local dev middleware that replicates api/webdav-proxy.js so VITE_WEBDAV_PROXY_URL
 // can point to /api/webdav-proxy without a running Vercel dev server.
 function webdavProxyPlugin() {
@@ -91,6 +99,7 @@ export default defineConfig(({ mode }) => ({
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon-*.png', 'maskable-icon-*.png'],
       manifest: false,          // we ship our own public/manifest.json
       workbox: {
+        maximumFileSizeToCacheInBytes: PRECACHE_MAX_BYTES,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Cache Google Fonts so the app works offline
         runtimeCaching: [
@@ -109,9 +118,10 @@ export default defineConfig(({ mode }) => ({
   ],
   base: '/',
   build: {
+    chunkSizeWarningLimit: PRECACHE_MAX_BYTES / 1000,
     rolldownOptions: {
       output: {
-        advancedChunks: {
+        codeSplitting: {
           groups: [
             {
               // Translations load lazily (see src/locales.js); group each

@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { directAccessTransport, DIRECT_ACCESS_LAST_SYNCED_KEY } from '../../sync/directAccess.js'
 import { FILE_CRYPTO_CONFIG } from '../../sync/cryptoConfig.js'
 import { decideEncryptToggle } from './directAccessToggle.js'
+import { getSyncPassphrase, hasEncryptionReady, setupEncryptionKey } from '@glance-apps/sync'
 
 // The Direct Access section of the Cloud Sync dialog (docs/direct-access.md):
 // connect a folder (Android) or the sync file (iOS), the per-device on/off
@@ -50,7 +51,6 @@ export default function DirectAccessSection({ transport = directAccessTransport,
   const [confirm, setConfirm] = useState('')
   const [passphraseError, setPassphraseError] = useState('')
   const toggleEncrypt = async () => {
-    const { getSyncPassphrase, hasEncryptionReady } = await import('@glance-apps/sync')
     const action = decideEncryptToggle({ encrypt: status.encrypt, keyInMemory: hasEncryptionReady() || !!getSyncPassphrase() })
     if (action === 'off') { transport.setEncryptsWrites(false); setAskPassphrase(false); return }
     if (action === 'on') { transport.setEncryptsWrites(true); return }
@@ -62,7 +62,6 @@ export default function DirectAccessSection({ transport = directAccessTransport,
     if (!p) return
     if (p !== confirm.trim()) { setPassphraseError(t('passphraseMismatch')); return }
     try {
-      const { setupEncryptionKey } = await import('@glance-apps/sync')
       await setupEncryptionKey(p, FILE_CRYPTO_CONFIG)
     } catch (err) {
       setPassphraseError(err instanceof Error ? err.message : t('directAccess.passphraseFailed'))

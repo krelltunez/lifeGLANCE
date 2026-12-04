@@ -15,6 +15,7 @@ import { normalizeSyncFolder } from '../../sync/syncFolder.js'
 import { hasNativeHttp, isNativePlatform, nativeRequest } from '../../sync/nativeHttp'
 import { FILE_CRYPTO_CONFIG } from '../../sync/cryptoConfig.js'
 import { runMediaBackfill } from '../../blobs/mediaBackfill'
+import { clearEncryptionKey, getSyncPassphrase, initSessionKey, setupEncryptionKey } from '@glance-apps/sync'
 
 // Maps a vault verify/setup outcome kind to its distinct, translatable message.
 const VAULT_MSG_KEY = {
@@ -253,10 +254,8 @@ export default function CloudSyncModal({ syncStatus, syncError, syncHalted, last
         // native shells (either/or with IndexedDB — see cryptoConfig.js).
         const cryptoConfig = { ...FILE_CRYPTO_CONFIG }
         if (passphrase) {
-          const { setupEncryptionKey } = await import('@glance-apps/sync')
           await setupEncryptionKey(passphrase, cryptoConfig)
         } else {
-          const { initSessionKey } = await import('@glance-apps/sync')
           const ok = await initSessionKey(cryptoConfig)
           if (!ok) {
             setTestResult({ ok: false, message: t('enterPassphraseToActivate') })
@@ -270,7 +269,6 @@ export default function CloudSyncModal({ syncStatus, syncError, syncHalted, last
         const activeEngine = folderChanged ? reinitSyncEngine() : engine
         await activeEngine?.upload()
       } else {
-        const { clearEncryptionKey } = await import('@glance-apps/sync')
         await clearEncryptionKey({ ...FILE_CRYPTO_CONFIG })
         engine?.setConfig({ ...(engine.getConfig() ?? {}), ...baseConfig, encryptionEnabled: false })
         const activeEngine = folderChanged ? reinitSyncEngine() : engine
@@ -340,7 +338,6 @@ export default function CloudSyncModal({ syncStatus, syncError, syncHalted, last
       if (refused) { setVaultResult(refused); return }
       // The single sync passphrase: take what was typed here, else whatever is
       // already loaded in this session (e.g. from WebDAV encryption setup).
-      const { getSyncPassphrase } = await import('@glance-apps/sync')
       const passphrase = vaultPassphrase || getSyncPassphrase() || ''
       const result = await runVaultSetup({ vaultUrl, vaultToken, accountId, passphrase })
       if (result.ok) {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setSyncPassphrase } from '@glance-apps/sync'
 
 export default function SyncPassphraseModal({ onClose, onUnlocked }) {
   const { t } = useTranslation('sync')
@@ -21,7 +22,6 @@ export default function SyncPassphraseModal({ onClose, onUnlocked }) {
     setLoading(true)
     setError(null)
     try {
-      const { setSyncPassphrase } = await import('@glance-apps/sync')
       setSyncPassphrase(passphrase)
       onUnlocked()
     } catch (err) {
