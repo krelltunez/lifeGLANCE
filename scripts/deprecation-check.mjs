@@ -39,6 +39,15 @@ const ALLOW = {
     reason: 'Build-only. Goes with glob 7 (above).',
     review: '2026-12-31',
   },
+  // electron-builder-squirrel-windows (a required peer of app-builder-lib)
+  // uses temp, which needs rimraf 2's callback API. rimraf only reaches glob
+  // for a path with wildcards, which temp's generated names never have, so the
+  // override in package.json keeps that glob on 14.
+  'rimraf@2.6.3': {
+    via: 'electron-builder: electron-builder-squirrel-windows, temp',
+    reason: 'Build-only. temp calls rimraf 2 with a callback; no newer temp drops it.',
+    review: '2026-12-31',
+  },
 };
 
 // The app's one lockfile.
