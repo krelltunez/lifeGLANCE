@@ -141,7 +141,13 @@ module.exports = {
     // description becomes the launcher tooltip.
     category: 'Office',
     description: 'Your life, at a glance. A zoomable timeline for life\'s milestones, past and future.',
-    icon: 'electron/resources/icon.png',
+    // A folder of NxN.png, not one PNG: electron-builder installs each file as
+    // it is under hicolor/<its size>/apps and resizes nothing. The 1024px
+    // icon.png landed in hicolor/1024x1024, a folder the theme's index does not
+    // list, so a desktop found no icon for the menu entry, the dock or the
+    // window (dayGLANCE's 512px icon was found). scripts/gen-desktop-icons.mjs
+    // writes the folder.
+    icon: 'electron/resources/icons',
     // Names the installed .desktop file for desktopName (package.json,
     // lifeglance.desktop) and writes the same name as StartupWMClass, which is what
     // Electron gives the running window as its X11 class and Wayland app_id.
