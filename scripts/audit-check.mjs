@@ -31,6 +31,19 @@ const ACK = {
   // list, the app.asar file list and eslint's findings are the same before and
   // after.
   //
+  // glob, published 2026-12-04: an absolute `ignore` pattern is skipped when
+  // the root or cwd path contains braces. Every glob up to 14.0.5 is affected,
+  // and the copies the build and lint tools call directly are on 14.0.6 or
+  // later. What is left is the glob 7 inside @electron/asar 3.4.1, which
+  // app-builder-lib pins exactly (still so in 26.18.0, its latest). asar calls
+  // glob 7's callback API, which glob 14 does not have, so an override would
+  // break packaging; asar 4 uses glob 14 but is ESM-only. Revisit when
+  // electron-builder moves to asar 4.
+  'GHSA-c6wh-w8c3-cv3g': {
+    disposition: 'defer', pkg: 'glob (via electron-builder: app-builder-lib, @electron/asar)',
+    reason: "An absolute `ignore` pattern is silently skipped when the root or cwd path contains braces. Build-only (`npm ls glob --omit=dev` finds none): asar globs only the app directory it is handed, for the Mac universal merge, with no ignore pattern of ours. Fixed only in glob 14.0.6, which these callers cannot take (see above).",
+    review: '2026-12-31',
+  },
   // tar: nineteen advisories published 2026-12-01 to 2026-12-03 (link escapes
   // from the extraction directory, PAX header parsing, memory and CPU
   // exhaustion, a deadlocking or crashing extract). Every 7.x is affected and
