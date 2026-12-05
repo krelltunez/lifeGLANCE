@@ -138,7 +138,7 @@ export async function setupVaultIntentsRootKey(passphrase, vaultSalt) {
 // when none, when the record is malformed, or when IndexedDB is unavailable.
 export async function loadDirectAccessIntentsKey() {
   if (_directAccessRecord) return _directAccessRecord
-  let r = null
+  let r
   try { r = await loadFromIDB(DIRECT_ACCESS_KEY_ID) } catch { r = null }
   _directAccessRecord = r && typeof r.saltB64 === 'string' && r.key ? r : null
   return _directAccessRecord
