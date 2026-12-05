@@ -30,7 +30,7 @@ npm test           # Run the Vitest suite
 npm run dev:electron   # The desktop app (docs/desktop-app.md)
 ```
 
-Node 20 or later is required. CI runs `npm run lint` on every push and PR, so run it locally before opening a PR.
+Node 22.13 or later is required. CI runs `npm run lint` on every push and PR, so run it locally before opening a PR.
 
 ## Pull Request Conventions
 

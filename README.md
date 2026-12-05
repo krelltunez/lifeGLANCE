@@ -43,7 +43,7 @@ Available at `http://localhost:8080`.
 
 ### Build from Source
 
-Requires Node 20+.
+Requires Node 22.13+.
 
 ```bash
 npm install
@@ -57,7 +57,7 @@ npm run build   # outputs to /dist
 npm run preview # serve the production build locally
 ```
 
-The Docker image builds with Node 20 Alpine and serves the static output via nginx.
+The Docker image builds with Node 22 Alpine and serves the static output via nginx.
 
 ---
 
