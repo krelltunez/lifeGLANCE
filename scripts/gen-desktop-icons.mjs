@@ -7,9 +7,10 @@
 //                 with a soft shadow. A full-bleed square, as iOS uses, reads
 //                 oversized and unrounded in the Dock next to every other Mac
 //                 app.
-//   icon.png      1024px, the artwork with rounded corners, for Windows and
-//                 Linux, where electron-builder derives the .ico and the
-//                 hicolor PNG set from it.
+//   icon.png      1024px, the artwork with rounded corners, for Windows,
+//                 where electron-builder derives the .ico from it.
+//   icons/        icon.png at each size a Linux desktop looks an icon up at
+//                 (16x16.png to 512x512.png).
 //
 // Run after a change to the master icon and commit the output:
 //
@@ -63,4 +64,18 @@ const plainSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS}" heig
 
 await sharp(Buffer.from(macSvg)).png().toFile(path.join(outDir, 'icon-mac.png'))
 await sharp(Buffer.from(plainSvg)).png().toFile(path.join(outDir, 'icon.png'))
-console.log('Wrote electron/resources/icon-mac.png and icon.png')
+
+// Linux: one PNG for each size the hicolor icon theme has a folder for.
+// electron-builder installs a PNG as it is, under hicolor/<its size>/apps, and
+// derives nothing: given only the 1024px icon.png it shipped hicolor/1024x1024,
+// a folder the theme's index does not list, so no menu, dock or window found an
+// icon. The folder is wiped first, so a size dropped here does not linger.
+const LINUX_SIZES = [16, 24, 32, 48, 64, 128, 256, 512]
+const linuxDir = path.join(outDir, 'icons')
+fs.rmSync(linuxDir, { recursive: true, force: true })
+fs.mkdirSync(linuxDir)
+for (const size of LINUX_SIZES) {
+  await sharp(path.join(outDir, 'icon.png')).resize(size, size).png().toFile(path.join(linuxDir, `${size}x${size}.png`))
+}
+
+console.log('Wrote electron/resources/icon-mac.png, icon.png and icons/')

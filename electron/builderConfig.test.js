@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { createRequire } from 'node:module'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -141,6 +141,25 @@ describe('identity', () => {
     for (const file of [config.mac.icon, config.win.icon, config.linux.icon, config.mac.entitlements, config.mac.entitlementsInherit, config.mas.entitlements, config.mas.entitlementsInherit, config.afterPack, config.afterSign]) {
       expect(existsSync(path.join(root, file)), file).toBe(true)
     }
+  })
+
+  it('gives Linux its icon in sizes the icon theme has', () => {
+    // electron-builder installs each PNG as it is under hicolor/<size>x<size>/apps.
+    // A size the hicolor theme's index does not list is never looked in: the
+    // one 1024px PNG shipped that way, and no Linux desktop showed an icon.
+    const HICOLOR_APP_SIZES = [16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512]
+    const dir = path.join(root, config.linux.icon)
+    expect(statSync(dir).isDirectory(), 'linux.icon is a folder of NxN.png').toBe(true)
+    const sizes = readdirSync(dir).map((name) => {
+      const size = Number(/^(\d+)x\1\.png$/.exec(name)?.[1])
+      expect(HICOLOR_APP_SIZES, name).toContain(size)
+      // Width and height, from the PNG's IHDR: the file is installed under its name's size.
+      const png = readFileSync(path.join(dir, name))
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], name).toEqual([size, size])
+      return size
+    })
+    // A panel's small icon, a menu's, and one large enough for an app grid.
+    for (const size of [16, 48, 256]) expect(sizes).toContain(size)
   })
 
   it('validates against electron-builder\'s own schema, as a direct build and as a MAS one', () => {
