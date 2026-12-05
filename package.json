@@ -9,7 +9,7 @@
   "type": "module",
   "main": "electron/main.js",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "vite",

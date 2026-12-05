@@ -1,5 +1,5 @@
 # Stage 1: Build
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 COPY package*.json .npmrc ./
 RUN npm ci
@@ -8,7 +8,7 @@ RUN npm run build
 
 # Stage 2: Serve
 # Use node:alpine so we can run both nginx and the WebDAV proxy in one container.
-FROM node:20-alpine
+FROM node:22-alpine
 RUN apk add --no-cache nginx
 WORKDIR /app
 COPY --from=builder /app/dist /usr/share/nginx/html
