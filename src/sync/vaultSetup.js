@@ -80,7 +80,7 @@ export async function verifyVaultCredentials({ vaultUrl, vaultToken, accountId }
 // existing WebDAV fields untouched (the two tiers coexist on one config object —
 // the same key the file-tier engine and readVaultConfig both use).
 function persistVaultConfig({ vaultUrl, vaultToken, accountId }) {
-  let cfg = {}
+  let cfg
   try { cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}') || {} } catch { cfg = {} }
   const next = {
     ...cfg,
@@ -114,7 +114,7 @@ export async function runVaultSetup({ vaultUrl, vaultToken, accountId, passphras
   // low-seq rows, and the one-shot seed flag would keep this device's
   // pre-existing data from ever uploading. A token-only rotation keeps the
   // identity, and therefore the cursors: nothing about the data stream moved.
-  let prev = null
+  let prev
   try { prev = JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null') } catch { prev = null }
   const identityChanged = !!(prev && prev.vaultUrl && prev.accountId &&
     (prev.vaultUrl.trim() !== vaultUrl.trim() || prev.accountId.trim() !== accountId.trim()))
@@ -155,7 +155,7 @@ export async function runVaultSetup({ vaultUrl, vaultToken, accountId, passphras
 // (credentials are kept so re-enabling is one toggle), then rebuild the engine
 // (which reads vaultEnabled=false and goes inert).
 export function disableVault(deps = {}) {
-  let cfg = {}
+  let cfg
   try { cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}') || {} } catch { cfg = {} }
   localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...cfg, vaultEnabled: false }))
   ;(deps.reinit ?? defaultReinit)()

@@ -3,6 +3,11 @@ import globals from 'globals'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
+import { createRequire } from 'node:module'
+
+// eslint-plugin-react's version: 'detect' calls context.getFilename(), which
+// eslint 10 removed, so it is handed the installed React's version instead.
+const reactVersion = createRequire(import.meta.url)('react/package.json').version
 
 export default [
   // Generated / vendored output we never want to lint.
@@ -34,7 +39,7 @@ export default [
         ecmaFeatures: { jsx: true },
       },
     },
-    settings: { react: { version: 'detect' } },
+    settings: { react: { version: reactVersion } },
     plugins: {
       react,
       'react-hooks': reactHooks,
