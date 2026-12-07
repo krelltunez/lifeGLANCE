@@ -117,11 +117,24 @@ function targetUrl(cfg, filename = '') {
   return `${base}${dir}${filename}`
 }
 
+// A request for a file in the events directory.
+function proxyFetch(cfg, filename, method, extraHeaders = {}, body) {
+  return requestTarget(cfg, targetUrl(cfg, filename), method, extraHeaders, body)
+}
+
+/**
+ * A request to `relPath`, relative to the WebDAV root (not the events folder),
+ * through the same proxy or native stack as the event files. For the
+ * capability records beside the events folder (intentsCapabilities.js).
+ */
+export function webdavRequest(cfg, relPath, method, extraHeaders = {}, body) {
+  return requestTarget(cfg, `${cfg.webdavUrl.replace(/\/$/, '')}/${relPath.replace(/^\//, '')}`, method, extraHeaders, body)
+}
+
 // Routes a fetch through the shared Vercel proxy (X-WebDAV-Url header).
 // On native shells, hits the WebDAV server directly via the native HTTP stack
 // (the WebView enforces CORS and the proxy URL resolves to localhost).
-function proxyFetch(cfg, filename, method, extraHeaders = {}, body) {
-  const target = targetUrl(cfg, filename)
+function requestTarget(cfg, target, method, extraHeaders = {}, body) {
   const authHeader = cfg.webdavUser
     ? { Authorization: 'Basic ' + btoa(`${cfg.webdavUser}:${cfg.webdavPass}`) }
     : {}

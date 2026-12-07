@@ -41,15 +41,17 @@
 import {
   parseEnvelope, parseEncryptedEnvelope, deriveEnvelopeKey, SOURCE_APPS,
   NoKeyError, WrongKeyError, NotEncryptedError, MalformedEnvelopeError,
+  INTENT_RETENTION_MS,
 } from '@glance-apps/intents'
 import { classifySnapshotText, relayDecision, relayWaitMs, noteWriter } from '@glance-apps/sync'
 import { loadIntentsRootKey } from './intentsKeyStore.js'
 
 export const EVENTS_FILENAME = 'glance-events.json'
 export const DEFAULT_EVENTS_PATH = '/GLANCE/events/'
-export const DEFAULT_RETENTION_DAYS = 30
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
-export const DEFAULT_RETENTION_MS = DEFAULT_RETENTION_DAYS * ONE_DAY_MS
+/** The package's intent retention (30 days), which capability negotiation relies on. */
+export const DEFAULT_RETENTION_MS = INTENT_RETENTION_MS
+export const DEFAULT_RETENTION_DAYS = INTENT_RETENTION_MS / ONE_DAY_MS
 /** This app, as envelopes name it: its own events are never handled. */
 export const SELF = SOURCE_APPS.LIFEGLANCE
 /** Per-transport cursor (the WebDAV loop keeps its own). */

@@ -28,6 +28,7 @@ import {
   parseEncryptedEnvelope,
   parseSince,
   formatSince,
+  INTENT_RETENTION_MS,
   SOURCE_APPS,
 } from '@glance-apps/intents'
 import { loadVaultIntentsRootKey, makeDeriveFn } from './intentsKeyStore.js'
@@ -39,8 +40,12 @@ const VAULT_RETRIES_KEY = 'lifeglance-intents-vault-retries'
 
 /** Server page size for /intents/list. A backlog larger than this spans pages. */
 export const PAGE_SIZE = 500
-/** Default intents TTL: 30 days. A default, not part of the wire contract. */
-export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000
+/**
+ * Intents TTL: the package's INTENT_RETENTION_MS (30 days). Capability
+ * negotiation counts only devices that announced in the last half of it,
+ * which is safe only while every intent is kept that long.
+ */
+export const DEFAULT_TTL_MS = INTENT_RETENTION_MS
 /**
  * Receive-side bound for TRANSIENT failures only (network / server / a throwing
  * handler): generous, because dropping recoverable data on a blip is the cardinal
