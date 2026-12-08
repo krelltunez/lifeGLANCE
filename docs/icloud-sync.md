@@ -92,6 +92,13 @@ cadence in `useIntentPoller`, keeps its own strict filename cursor
 handed over once), and stops at a file still downloading so it is read on a
 later poll. dayGLANCE prunes old event files from the folder.
 
+Each poll first announces which intent features this device accepts, in
+`GLANCE/capabilities/app.lifeglance/<device id>.json` of the same container
+(plain, like the intents; `src/lib/intentsCapabilities.js`), so a sender uses a
+newer field only once every receiving device takes it
+(glance-apps/glance-intents#24). The WebDAV and GLANCEvault polls do the same
+on their transports.
+
 A device choosing a transport for the first time has no cursor, so it replays
 every event file still in the folder; on iCloud that is any second iPhone or
 iPad. The inbound create handlers therefore skip an id that exists OR is

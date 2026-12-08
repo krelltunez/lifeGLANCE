@@ -3,6 +3,7 @@ import { pollEvents, isWebdavIntentsActive, isVaultIntentsActive, isDirectAccess
 import { drainVaultIntents } from '../lib/intentsVaultTransport.js'
 import { drainDirectAccessIntents } from '../lib/intentsDirectAccessTransport.js'
 import { pollICloudIntents } from '../lib/intentsICloudTransport.js'
+import { announceICloud, announceVault, announceWebdav } from '../lib/intentsCapabilities.js'
 import { directAccessTransport } from '../sync/directAccess.js'
 import { getMilestoneTombstones } from '../sync/tombstones.js'
 import { ACTIONS, SOURCE_APPS } from '@glance-apps/intents'
@@ -143,11 +144,20 @@ export function useIntentPoller({
     if (!webdav && !vault && !direct && !icloud) return
 
     // RECEIVE every tier (independent cursors; one being down never blocks the others).
-    if (webdav) await pollEvents(handleInbound)
+    // Each first announces what this device accepts (intentsCapabilities.js);
+    // an announce never throws, and Direct Access has nowhere to keep one.
+    if (webdav) {
+      await announceWebdav(loadIntentsConfig())
+      await pollEvents(handleInbound)
+    }
     if (direct) await runDirectAccess().catch(err => console.warn('[intents] direct access drain failed:', err))
     // dayGLANCE's iCloud events folder, on this poll's cadence (dayGLANCE's own).
-    if (icloud) await pollICloudIntents(handleInbound).catch(err => console.warn('[intents] iCloud poll failed:', err))
+    if (icloud) {
+      await announceICloud()
+      await pollICloudIntents(handleInbound).catch(err => console.warn('[intents] iCloud poll failed:', err))
+    }
     if (vault) {
+      await announceVault()
       const { heldForKey = 0 } = (await drainVaultIntents(handleInbound)) ?? {}
       // Held-pending-key intents must be observable. Record the state in the
       // activity log on a CHANGE (entering a hold or the count shifting); the
