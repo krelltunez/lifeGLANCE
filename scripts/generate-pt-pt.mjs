@@ -121,7 +121,7 @@ const BARE_GERUNDS = [
   'salvando', 'excluindo', 'baixando', 'sincronizando', 'fazendo', 'aguardando',
   'carregando', 'enviando', 'transferindo', 'eliminando', 'guardando',
   'testando', 'desbloqueando', 'verificando', 'procurando', 'posicionando',
-  'ativando', 'tentando', 'editando',
+  'ativando', 'tentando', 'editando', 'instalando',
 ]
 function fixProgressives(s) {
   s = s.replace(
@@ -259,6 +259,8 @@ const SUBSTITUTIONS = [
   ['Baixar', 'Transferir'],
   ['baixe', 'transfira'],
   ['Baixe', 'Transfira'],
+  ['baixadas', 'transferidas'],
+  ['baixados', 'transferidos'],
   [/compartilh/g, 'partilh'],
   [/Compartilh/g, 'Partilh'],
   ['celulares', 'telemóveis'],

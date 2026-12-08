@@ -5,12 +5,17 @@
 //
 // The one exception is @glance-apps/billing's main-process half (the Mac App
 // Store build's purchases), which ships as those two paths and is held to the
-// same rule itself.
+// same rule itself. The other is the in-app updater's library, electron-updater
+// and what it loads, in the direct-download builds only (the last part of this
+// file, with the rest of what a release needs for installed apps to update:
+// docs/desktop-auto-update.md).
 
 import { describe, expect, it } from 'vitest'
 import { createRequire } from 'node:module'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { ALL_FEED_FILES, isGithubSafeName } from '../scripts/update-metadata-lib.mjs'
+import { DEB_PACKAGE_NAME } from './appUpdaterDeb.js'
 
 const root = path.resolve(import.meta.dirname, '..')
 const require = createRequire(import.meta.url)
@@ -21,6 +26,7 @@ function loadConfig() {
 }
 const config = loadConfig()
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf-8'))
+const read = (rel) => readFileSync(path.join(root, rel), 'utf-8')
 
 const shipped = readdirSync(path.join(root, 'electron')).filter((f) => (f.endsWith('.js') && !f.endsWith('.test.js')) || f.endsWith('.cjs'))
 const BILLING_MAIN = '@glance-apps/billing/electron-main'
@@ -40,11 +46,11 @@ describe('what the desktop package carries', () => {
     expect(existsSync(path.join(root, pkg.main))).toBe(true)
   })
 
-  it('imports only Electron, Node, its own files and the billing package\'s main half in the main process', () => {
+  it('imports only Electron, Node, its own files, the billing package\'s main half and the updater\'s library in the main process', () => {
     const outside = shipped.flatMap((file) => importsOf(file)
       .filter((spec) => spec !== 'electron' && !spec.startsWith('node:') && !spec.startsWith('./'))
       .map((spec) => `${file}: ${spec}`))
-    expect(outside).toEqual([`main.js: ${BILLING_MAIN}`])
+    expect(outside.sort()).toEqual(['appUpdater.js: electron-updater', `main.js: ${BILLING_MAIN}`])
   })
 
   it('ships the billing package\'s main half, which imports only Electron and Node itself', () => {
@@ -52,7 +58,7 @@ describe('what the desktop package carries', () => {
     // the package.json that maps it, and the folder it maps to.
     const billingPkg = JSON.parse(readFileSync(path.join(root, 'node_modules/@glance-apps/billing/package.json'), 'utf-8'))
     expect(billingPkg.exports['./electron-main'].default).toBe('./dist/electron-main/index.js')
-    expect(config.files.filter((f) => f.startsWith('node_modules/'))).toEqual([
+    expect(config.files.filter((f) => f.startsWith('node_modules/@glance-apps/'))).toEqual([
       'node_modules/@glance-apps/billing/package.json',
       'node_modules/@glance-apps/billing/dist/electron-main/**/*',
     ])
@@ -277,5 +283,201 @@ describe('the Mac App Store build', () => {
   it('is skipped by the Developer ID hooks: no ad-hoc signature over the store\'s, no notarization', () => {
     expect(readFileSync(path.join(root, 'scripts/codesign-ad-hoc.cjs'), 'utf-8')).toContain("electronPlatformName === 'mas'")
     expect(readFileSync(path.join(root, 'scripts/notarize.cjs'), 'utf-8')).toContain("electronPlatformName === 'mas'")
+  })
+})
+
+// The packaging half of in-app updates (docs/desktop-auto-update.md). Nothing
+// in the pull-request path builds an installer, so what the release has to
+// get right is pinned here: the feed the app is built with, the library it
+// ships, the names the feed and the release assets must share, what the Mac
+// App Store build must not contain, and the workflow steps that carry the
+// feed to the release. dayGLANCE's electron/updatePackaging.test.ts.
+describe('the in-app updater', () => {
+  const masConfig = () => {
+    process.env.LIFEGLANCE_APP_ID = 'com.lifeglance'
+    try {
+      return loadConfig()
+    } finally {
+      delete process.env.LIFEGLANCE_APP_ID
+    }
+  }
+  const expand = (pattern, vars) => pattern.replace(/\$\{(\w+)\}/g, (_m, key) => vars[key] ?? `\${${key}}`)
+
+  describe('the feed the direct builds are built with', () => {
+    it('is this repository\'s GitHub releases', () => {
+      expect(config.publish).toEqual({ provider: 'github', owner: 'krelltunez', repo: 'lifeGLANCE' })
+      expect(read('electron/appUpdaterController.js')).toContain("RELEASES_URL = 'https://github.com/krelltunez/lifeGLANCE/releases'")
+    })
+
+    it('ships the library that reads it: a dependency, not a dev dependency, at a fixed version', () => {
+      // electron-builder packs `dependencies` only. In devDependencies the app
+      // would build, install, and fail to load its updater.
+      expect(pkg.dependencies['electron-updater']).toMatch(/^\d+\.\d+\.\d+$/)
+      expect(pkg.devDependencies['electron-updater']).toBeUndefined()
+      const installed = JSON.parse(read('node_modules/electron-updater/package.json'))
+      expect(installed.version).toBe(pkg.dependencies['electron-updater'])
+    })
+
+    it('lets every package electron-updater loads back into the package, after node_modules is left out', () => {
+      // Every package reachable from electron-updater's dependencies, wherever
+      // npm put it. electron-builder lays them out afresh at the top of the
+      // app's node_modules, so each is let in by name.
+      const names = new Set()
+      const walk = (dir) => {
+        const own = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf-8'))
+        if (names.has(own.name)) return
+        names.add(own.name)
+        for (const dep of Object.keys(own.dependencies ?? {})) {
+          // Node's lookup: the package's own node_modules, then each one above.
+          let at = dir
+          while (!existsSync(path.join(at, 'node_modules', dep, 'package.json'))) {
+            expect(at, `${own.name} needs ${dep}, which is not installed`).not.toBe(root)
+            at = path.dirname(at)
+          }
+          walk(path.join(at, 'node_modules', dep))
+        }
+      }
+      walk(path.join(root, 'node_modules/electron-updater'))
+      expect(names.size).toBeGreaterThan(5)
+      const included = config.files.filter((f) => f.startsWith('node_modules/') && !f.startsWith('node_modules/@glance-apps/'))
+      expect(included.sort()).toEqual([...names].map((n) => `node_modules/${n}/**/*`).sort())
+      // After the exclusion, or the exclusion would take them back out.
+      for (const f of included) expect(config.files.indexOf(f)).toBeGreaterThan(config.files.indexOf('!node_modules/**/*'))
+    })
+  })
+
+  describe('names the feed and the release assets share', () => {
+    const vars = { productName: config.productName, version: '5.3.0', ext: 'exe', arch: 'x86_64' }
+
+    it('the Windows installer has no space for GitHub to rewrite, and keeps the name its assets have always had', () => {
+      // electron-builder's default is "${productName} Setup ${version}.${ext}".
+      // GitHub publishes that as lifeGLANCE.Setup.5.3.0.exe (the v5.3.0
+      // release's asset) while latest.yml, written before the upload, says
+      // lifeGLANCE-Setup-5.3.0.exe.
+      const name = expand(config.nsis.artifactName, vars)
+      expect(name).toBe('lifeGLANCE.Setup.5.3.0.exe')
+      expect(isGithubSafeName(name)).toBe(true)
+    })
+
+    it('the AppImage name is one GitHub keeps too', () => {
+      expect(expand(config.appImage.artifactName, { ...vars, ext: 'AppImage' })).toBe('lifeGLANCE-5.3.0-x86_64.AppImage')
+      expect(isGithubSafeName(expand(config.appImage.artifactName, { ...vars, ext: 'AppImage' }))).toBe(true)
+    })
+
+    it('the product name itself is safe, since every default artifact name starts with it', () => {
+      expect(isGithubSafeName(config.productName)).toBe(true)
+    })
+  })
+
+  describe('the targets the updater can install', () => {
+    const targets = (platform) => config[platform].target
+
+    it('Windows builds the NSIS installer', () => {
+      expect(targets('win').map((t) => t.target)).toContain('nsis')
+    })
+
+    it('macOS builds a zip for both architectures: the updater installs from the zip, never the dmg', () => {
+      const zip = targets('mac').find((t) => t.target === 'zip')
+      expect(zip?.arch).toEqual(expect.arrayContaining(['x64', 'arm64']))
+    })
+
+    it('Linux builds the AppImage for both architectures', () => {
+      const appImage = targets('linux').find((t) => t.target === 'AppImage')
+      expect(appImage?.arch).toEqual(expect.arrayContaining(['x64', 'arm64']))
+    })
+
+    it('Linux builds the .deb for both architectures, under the package name the updater looks for', () => {
+      const deb = targets('linux').find((t) => t.target === 'deb')
+      expect(deb?.arch).toEqual(expect.arrayContaining(['x64', 'arm64']))
+      // The app decides it is the installed .deb by asking dpkg which package
+      // owns its executable, and electron-builder names the package after
+      // package.json. A rename of either without the other turns the .deb's
+      // updater off without a word.
+      expect(pkg.name).toBe(DEB_PACKAGE_NAME)
+      expect(config.deb?.packageName ?? config.linux?.packageName ?? pkg.name).toBe(DEB_PACKAGE_NAME)
+    })
+  })
+
+  describe('the Mac App Store build carries no updater', () => {
+    it('has no feed written into it', () => {
+      expect(masConfig().publish).toBeNull()
+    })
+
+    it('excludes the updater modules and the library from the package', () => {
+      const mas = masConfig().files
+      expect(mas).toEqual(expect.arrayContaining(['!electron/appUpdater*', '!**/node_modules/electron-updater/**']))
+      // After the inclusion of electron/*.js they take back.
+      expect(mas.indexOf('!electron/appUpdater*')).toBeGreaterThan(mas.indexOf('electron/*.js'))
+      expect(mas.filter((f) => f.startsWith('node_modules/') && !f.startsWith('node_modules/@glance-apps/'))).toEqual([])
+      expect(config.files.join('\n')).not.toContain('appUpdater')
+      expect(config.files.filter((f) => f.startsWith('!')).join('\n')).not.toContain('electron-updater')
+    })
+
+    // The exclusion is by file name, so it only holds while everything that
+    // touches the updater is named appUpdater*, and nothing outside those files
+    // needs them in order to load. A static import from main.js would pass
+    // every direct-build test and crash the store build at startup.
+    const sources = readdirSync(path.join(root, 'electron')).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js'))
+    const staticImports = (source) =>
+      [...source.matchAll(/^\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]/gm)].map((m) => m[1])
+
+    it('every module that imports electron-updater is one the store build excludes', () => {
+      const users = sources.filter((f) => /['"]electron-updater['"]/.test(read(`electron/${f}`)))
+      expect(users).toEqual(['appUpdater.js'])
+    })
+
+    it('nothing outside the excluded modules imports them statically', () => {
+      for (const file of [...sources.filter((f) => !f.startsWith('appUpdater')), 'preload.cjs']) {
+        const source = read(`electron/${file}`)
+        const offending = [
+          ...staticImports(source),
+          ...[...source.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]),
+        ].filter((spec) => /(^|\/)appUpdater/.test(spec))
+        expect(offending, `${file} imports ${offending.join(', ')} statically`).toEqual([])
+      }
+    })
+
+    it('main.js loads the updater dynamically, and treats its absence as the design', () => {
+      const main = read('electron/main.js')
+      expect(main).toMatch(/import\('\.\/appUpdater\.js'\)/)
+      expect(main).toMatch(/err\?\.code === 'ERR_MODULE_NOT_FOUND'/)
+    })
+
+    it('the updater is exactly the appUpdater* modules the pattern excludes', () => {
+      expect(sources.filter((f) => f.startsWith('appUpdater')).sort()).toEqual(['appUpdater.js', 'appUpdaterController.js', 'appUpdaterDeb.js'])
+    })
+  })
+
+  describe('the release workflow carries the feed to the release', () => {
+    const workflow = read('.github/workflows/release-desktop.yml')
+
+    it('never lets electron-builder upload: with a feed configured, a tag build would try to', () => {
+      const builds = workflow.split('\n').filter((line) => /run:.*build:electron/.test(line))
+      expect(builds.length).toBeGreaterThan(0)
+      for (const line of builds) expect(line, line.trim()).toMatch(/build:electron:release|--publish never/)
+      expect(pkg.scripts['build:electron:release']).toContain('--publish never')
+    })
+
+    it('uploads the feed files and the blockmaps with the installers', () => {
+      expect(workflow).toContain('dist-app/latest*.yml')
+      expect(workflow).toContain('dist-app/*.exe.blockmap')
+      expect(workflow).toContain('dist-app/*-mac.zip.blockmap')
+      for (const feed of ALL_FEED_FILES) expect(feed).toMatch(/^latest.*\.yml$/)
+    })
+
+    it('checks the feed on each build host, and the assembled set before anything reaches a release', () => {
+      const build = workflow.indexOf('verify-update-metadata.mjs --build')
+      const upload = workflow.indexOf('actions/upload-artifact')
+      const release = workflow.indexOf('verify-update-metadata.mjs --release artifacts')
+      const attach = workflow.indexOf('gh release view')
+      expect(build).toBeGreaterThan(-1)
+      expect(build).toBeLessThan(upload)
+      expect(release).toBeGreaterThan(upload)
+      expect(release).toBeLessThan(attach)
+    })
+
+    it('still creates a draft: the feed goes live only when a person publishes the release', () => {
+      expect(workflow).toMatch(/gh release create [^\n]*--draft/)
+    })
   })
 })

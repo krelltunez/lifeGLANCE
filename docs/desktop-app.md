@@ -2,7 +2,7 @@
 
 Status: built, not yet released. The shell, sync through the main process
 (WebDAV, GLANCEvault and its real-time push), iCloud Drive on macOS, secure
-storage, Direct Access, the update notice, packaging for all three systems and
+storage, Direct Access, in-app updates, packaging for all three systems and
 the Mac App Store build with its purchases are in place and tested. What is
 left is under [What is next](#what-is-next).
 
@@ -89,6 +89,7 @@ implementation with a small adapter each.
 | `directAccess` | the Android folder contract, and `onChanged` | `native/directAccess.js` |
 | `icloud` | the iOS `ICloud` plugin's calls, and `onChanged` | `native/icloud.js` |
 | `billing` | `@glance-apps/billing`'s `ElectronBillingApi`: status, purchase, restore, prices, and the two events | `billing/billing.js` |
+| `updater` | `get`, `check`, `download`, `install`, `setAutoDownload`, `onState` (absent behind the channel in the Mac App Store build) | `hooks/useAppUpdates.js` |
 
 `electron/bridgeContract.test.js` holds three things to one list: the methods
 `src/native/desktop.js` names, what `preload.cjs` exposes, and the IPC handlers
@@ -435,14 +436,23 @@ main window has.
 
 ## Updates
 
-There is no auto-update. Direct builds show a small notice when a newer release
-can be downloaded (`useUpdateNotice.js`, `components/ui/UpdateNotice.jsx`): the
-page asks 15 s after launch, every 6 hours and on return to the app; main reads
-the repository's latest GitHub release (the page's CSP allows it no request)
-and answers only for a published release that is newer and has a download for
-this system, so a phone-only release is never announced on the desktop
-(`electron/updateCheck.js`). Download opens the release page in the browser.
-Dismissing hides that version for good.
+The direct-download builds (Windows, macOS, the Linux AppImage and `.deb`)
+update themselves from this repository's GitHub releases with
+electron-updater: they download a newer release in the background and install
+it on restart or quit (a `.deb` through `apt`, on request). The design, its
+rules and how to test it are in [desktop-auto-update.md](desktop-auto-update.md).
+
+The release notice the app had before stays as the fallback: builds that do
+not update themselves (an unpacked directory, a development run) show a small
+notice when a newer release can be downloaded (`useUpdateNotice.js`,
+`components/ui/UpdateNotice.jsx`), and an updating build shows it too while its
+feed does not answer. The page asks 15 s after launch, every 6 hours and on
+return to the app; main reads the repository's latest GitHub release (the
+page's CSP allows it no request) and answers only for a published release that
+is newer and has a download for this system, so a phone-only release is never
+announced on the desktop (`electron/updateCheck.js`). Download opens the release
+page in the browser. Dismissing hides that version for good. The Mac App Store
+build has neither.
 
 ## Packaging
 
@@ -462,10 +472,12 @@ since electron-builder has one `appId` for all targets.
 | Linux | `AppImage` and `deb`, x64 and arm64 | explicit arch list; arch in every AppImage name |
 
 **Runtime dependencies.** The package ships no `node_modules`: the renderer is
-one Vite bundle and main imports only Electron and Node. The one exception is
-`@glance-apps/billing/electron-main` ([Billing](#billing)): its `package.json`
-and its `dist/electron-main` folder ship, in every build, since main imports it
-in every build. It imports only Electron and Node itself.
+one Vite bundle and main imports only Electron and Node. There are two
+exceptions. `@glance-apps/billing/electron-main` ([Billing](#billing)): its
+`package.json` and its `dist/electron-main` folder ship, in every build, since
+main imports it in every build. It imports only Electron and Node itself. And
+`electron-updater` with its dependencies, listed by name at build time, in
+every build but the Mac App Store's ([Updates](#updates)).
 `electron/builderConfig.test.js` holds all of that.
 
 **Signing.** `scripts/codesign-ad-hoc.cjs` (afterPack) and
@@ -511,6 +523,15 @@ lastGLANCE use.
    macOS job fails rather than publish a build Gatekeeper warns about; Windows
    and Linux are unaffected by that failure, but nothing is attached until all
    three have built.
+4. Publishing the draft is what reaches the in-app updater. Each build host
+   checks the update feeds it wrote (`latest*.yml`, by
+   `scripts/verify-update-metadata.mjs`) and the release job checks all four
+   again before the draft is made; they are uploaded with the installers and
+   their `.blockmap` files. Never rename or replace an asset on a published
+   release (the feed records each name, size and checksum), and keep the
+   release marked **latest** a desktop release: untick **Set as the latest
+   release** on a phone-only one, or every desktop app's check finds no feed
+   ([desktop-auto-update.md](desktop-auto-update.md)).
 
 `desktop.yml` runs on every change that can affect the desktop app: the shell's
 tests, then the unpacked Linux app under xvfb with the smoke test.
@@ -572,7 +593,7 @@ build on a Mac:
 - "Manage subscription" in Settings opens Apple's page;
 - iCloud reaches both containers ([iCloud Drive on macOS](#icloud-drive-on-macos));
 - a Direct Access folder is still readable after a relaunch;
-- no update notice appears.
+- no update notice appears, and Settings has no Updates section.
 
 ## Tests
 

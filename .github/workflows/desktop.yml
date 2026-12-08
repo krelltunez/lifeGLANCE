@@ -21,6 +21,9 @@ on:
       - 'electron-builder.config.cjs'
       - 'scripts/codesign-ad-hoc.cjs'
       - 'scripts/notarize.cjs'
+      - 'scripts/update-metadata-lib*'
+      - 'scripts/verify-update-metadata.mjs'
+      - '.github/workflows/release-desktop.yml'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/desktop.yml'
@@ -35,6 +38,9 @@ on:
       - 'electron-builder.config.cjs'
       - 'scripts/codesign-ad-hoc.cjs'
       - 'scripts/notarize.cjs'
+      - 'scripts/update-metadata-lib*'
+      - 'scripts/verify-update-metadata.mjs'
+      - '.github/workflows/release-desktop.yml'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/desktop.yml'
@@ -72,9 +78,10 @@ jobs:
         run: npm ci
 
       # The shell's own tests: the main process modules, the bridge contract,
-      # the page's side of the bridge, and iCloud over real files.
+      # the page's side of the bridge, iCloud over real files, and the in-app
+      # updater's page side and release check (docs/desktop-auto-update.md).
       - name: Test the desktop shell
-        run: npx vitest run electron src/native/desktop.test.js src/sync/icloud.test.js src/sync/icloudDesktop.scenarios.test.js
+        run: npx vitest run electron src/native/desktop.test.js src/sync/icloud.test.js src/sync/icloudDesktop.scenarios.test.js src/hooks/useAppUpdates.test.js src/components/settings/desktopUpdateView.test.js src/components/settings/DesktopUpdateSection.test.jsx scripts/update-metadata-lib.test.js
 
       # Retried: even with the zip cached, electron-builder fetches Electron's
       # checksum file from GitHub releases, which has answered 504 before. A

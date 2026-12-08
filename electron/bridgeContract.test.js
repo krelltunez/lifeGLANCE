@@ -95,6 +95,16 @@ describe('desktop bridge contract', () => {
     const directAccess = read('electron/directAccess.js')
     expect(directAccess).toMatch(/deps\.ipcMain\.handle\(channel, \(event, \.\.\.args\) => \{\n\s+if \(!deps\.isMainWindowSender\(event\.sender\)\) return fallback/)
     expect([...directAccess.matchAll(/ipcMain\.(?:on|handle)\(/g)]).toHaveLength(1)
+    // The updater's handlers (appUpdater.js) each ask fromMain first, which
+    // compares the sender with the main window's webContents.
+    const updater = read('electron/appUpdater.js')
+    expect(updater).toContain('const fromMain = (event) => event.sender === deps.mainWebContents()')
+    const updaterHandlers = [...updater.matchAll(/ipcMain\.handle\('([^']+)', \(event(?:, \w+)?\) =>/g)]
+    expect(updaterHandlers.map((m) => m[1]).sort()).toEqual([...updater.matchAll(/ipcMain\.(?:on|handle)\('([^']+)'/g)].map((m) => m[1]).sort())
+    const updaterUnchecked = updaterHandlers
+      .filter((m) => !updater.slice(m.index).split('\n').slice(0, 2).join('\n').includes('fromMain(event)'))
+      .map((m) => m[1])
+    expect(updaterUnchecked).toEqual([])
   })
 
   it('loads the preload main.js names, in a sandboxed, isolated window', () => {

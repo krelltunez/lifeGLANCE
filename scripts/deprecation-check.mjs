@@ -48,6 +48,13 @@ const ALLOW = {
     reason: 'Build-only. temp calls rimraf 2 with a callback; no newer temp drops it.',
     review: '2026-12-31',
   },
+  // electron-updater 6 depends on lodash.isequal, deprecated in favour of
+  // node:util's isDeepStrictEqual. electron-updater 7 (in alpha) drops it.
+  'lodash.isequal@4.5.0': {
+    via: 'electron-updater',
+    reason: 'Ships in the direct-download desktop build (never the Mac App Store one) and still works; deprecated, not broken. Only electron-updater 7, in alpha, drops it.',
+    review: '2026-12-31',
+  },
 };
 
 // The app's one lockfile.
