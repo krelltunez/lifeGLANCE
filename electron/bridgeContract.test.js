@@ -99,7 +99,7 @@ describe('desktop bridge contract', () => {
     // compares the sender with the main window's webContents.
     const updater = read('electron/appUpdater.js')
     expect(updater).toContain('const fromMain = (event) => event.sender === deps.mainWebContents()')
-    const updaterHandlers = [...updater.matchAll(/ipcMain\.handle\('([^']+)', \(event(?:, \w+)?\) =>/g)]
+    const updaterHandlers = [...updater.matchAll(/ipcMain\.handle\('([^']+)', (?:async )?\(event(?:, \w+)?\) =>/g)]
     expect(updaterHandlers.map((m) => m[1]).sort()).toEqual([...updater.matchAll(/ipcMain\.(?:on|handle)\('([^']+)'/g)].map((m) => m[1]).sort())
     const updaterUnchecked = updaterHandlers
       .filter((m) => !updater.slice(m.index).split('\n').slice(0, 2).join('\n').includes('fromMain(event)'))
