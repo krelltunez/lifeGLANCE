@@ -8,6 +8,7 @@ import { ZOOM_LEVELS } from '../../utils/timeline'
 import IntegrationSettings from '../dayglance/IntegrationSettings'
 import LanguagePicker from './LanguagePicker'
 import BirthdayPicker from './BirthdayPicker'
+import DesktopUpdateSection from './DesktopUpdateSection'
 
 const TEXT_SIZES_ALL = ['small', 'normal', 'big', 'bigger']
 const TEXT_SIZE_LABELS = {
@@ -36,6 +37,7 @@ export default function SettingsModal({
   onOpenAutoBackup,
   onOpenSubscription,
   licenseSource,
+  desktopUpdater,
   onOpenActivityLog,
   onClose,
   ultraCompact = false,
@@ -468,6 +470,10 @@ export default function SettingsModal({
             </p>
           </div>
         )}
+
+        {/* ── Updates: the desktop builds that update themselves only
+            (DesktopUpdateSection renders nothing anywhere else). */}
+        <DesktopUpdateSection updater={desktopUpdater} />
 
         {/* ── Subscription — kept last so the license state is always at the
             bottom of the sheet. Shown on EVERY channel: on an ungated build

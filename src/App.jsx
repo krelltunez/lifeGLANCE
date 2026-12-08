@@ -27,7 +27,7 @@ import { useSubscription } from './billing/billing'
 import PaywallModal from './components/billing/PaywallModal'
 import ReviewerBanner from './components/billing/ReviewerBanner'
 import UpdateNotice from './components/ui/UpdateNotice'
-import { useUpdateNotice } from './hooks/useUpdateNotice'
+import { useAppUpdates } from './hooks/useAppUpdates'
 
 // Which Life is on screen, per device.
 const CURRENT_LIFE_KEY = 'lifeglance-current-life'
@@ -263,8 +263,10 @@ export default function App() {
     onKeyNeeded: () => setShowPassphraseModal(true),
   })
 
-  // The desktop app's "update available" notice; never anything elsewhere.
-  const updateNotice = useUpdateNotice()
+  // Newer desktop versions: the in-app updater in the builds that have one,
+  // the release notice in the others (useAppUpdates.js); never anything
+  // elsewhere.
+  const appUpdates = useAppUpdates()
 
   // "Restore from iCloud" is answered on a fresh install, so over the
   // onboarding screen. Once the timeline has arrived, show it: the answer was
@@ -430,6 +432,7 @@ export default function App() {
       vaultSkipped={vaultSkipped}
       onOpenCloudSync={() => setCloudSyncOpen(true)}
       onOpenSubscription={billing.gated ? () => setSubscriptionOpen(true) : undefined}
+      desktopUpdater={appUpdates}
       licenseSource={
         // Passed on every channel, not just gated ones: on an ungated build it
         // reads 'channel' and settings then says "This build is fully unlocked"
@@ -468,7 +471,12 @@ export default function App() {
           onClose={() => setCloudSyncOpen(false)}
         />
       )}
-      <UpdateNotice update={updateNotice.update} onDismiss={updateNotice.dismiss} />
+      <UpdateNotice
+        update={appUpdates.card}
+        onDismiss={() => appUpdates.dismiss(appUpdates.card?.version)}
+        onDownload={appUpdates.download}
+        onInstall={appUpdates.install}
+      />
       <ICloudFirstRunModal
         info={icloud.firstRun}
         onRestore={restoreFromICloud}

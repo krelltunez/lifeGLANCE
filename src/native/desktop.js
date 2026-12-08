@@ -28,6 +28,11 @@
 //                plus onChanged from the folder watcher
 //   icloud       the iOS plugin's calls (src/native/icloud.js), over the iCloud
 //                Drive folders on macOS; onChanged is its "changed" event
+//   updater      the in-app updater of the direct-download builds
+//                (electron/appUpdater.js, docs/desktop-auto-update.md): get /
+//                check / download / install / setAutoDownload answer its
+//                snapshot (install: whether a restart started), onState its
+//                changes. The Mac App Store build has no updater behind them.
 //   billing      @glance-apps/billing's ElectronBillingApi, which
 //                createElectronRendererAdapter drives (src/billing/billing.js):
 //                the App Store's purchases, answered on the Mac App Store
@@ -76,6 +81,12 @@ export const DESKTOP_BRIDGE_METHODS = Object.freeze([
   'icloud.deleteFile',
   'icloud.makeDir',
   'icloud.onChanged',
+  'updater.get',
+  'updater.check',
+  'updater.download',
+  'updater.install',
+  'updater.setAutoDownload',
+  'updater.onState',
   'billing.subscriptionStatus',
   'billing.subscriptionPurchase',
   'billing.subscriptionRestore',

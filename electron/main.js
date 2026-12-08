@@ -3,8 +3,10 @@
 // The web bundle in an Electron window on macOS, Windows and Linux, after
 // lastGLANCE's desktop app (krelltunez/lastGLANCE, electron/main.ts) and much
 // smaller than it: one window, no tray, no background mode, no local servers.
-// What it adds to the web app is iCloud Drive sync on macOS (icloud.js), and
-// the App Store's purchases on the Mac App Store build (billingConfig.js).
+// What it adds to the web app is iCloud Drive sync on macOS (icloud.js), the
+// App Store's purchases on the Mac App Store build (billingConfig.js), and in
+// the direct-download builds updates installed from inside the app
+// (appUpdater.js, docs/desktop-auto-update.md).
 //
 // Plain ES modules run as they are: there is no compile step for this folder.
 
@@ -20,6 +22,7 @@ import { buildApplicationMenuTemplate, isApplicationMenuLabels } from './applica
 import { MAS_BILLING } from './billingConfig.js'
 import { contentSecurityPolicy, inlineScriptHashes } from './csp.js'
 import { DESKTOP_INFO_ARG, encodeDesktopInfo } from './desktopInfo.js'
+import { loadDesktopSettings, saveDesktopSettings } from './desktopSettings.js'
 import { registerDirectAccessHandlers } from './directAccess.js'
 import { isAllowedExternalUrl } from './externalLinks.js'
 import { createHttpProxy } from './httpProxy.js'
@@ -540,6 +543,30 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+
+  // In-app updates (appUpdater.js), loaded dynamically: the Mac App Store
+  // build excludes the module (and electron-updater with it), since the store
+  // delivers its own updates. Absent there by design; any other failure is
+  // logged, and the page then finds no updater and keeps its release notice.
+  // Nothing may import appUpdater* statically (builderConfig.test.js).
+  let desktopSettings = loadDesktopSettings(app.getPath('userData'))
+  import('./appUpdater.js')
+    .then((m) => m.registerAppUpdater({
+      mainWebContents: () => live(mainWindow)?.webContents ?? null,
+      getAutoDownload: () => desktopSettings.autoDownloadUpdates,
+      setAutoDownload: (value) => {
+        desktopSettings = { ...desktopSettings, autoDownloadUpdates: value }
+        saveDesktopSettings(app.getPath('userData'), desktopSettings)
+      },
+      // The quit for an update is real: let it close the window and end the
+      // process, with nothing (crash recovery) bringing a window back.
+      prepareToQuit: () => { isQuitting = true },
+      log: logStartup,
+    }))
+    .catch((err) => {
+      if (err?.code === 'ERR_MODULE_NOT_FOUND' || err?.code === 'MODULE_NOT_FOUND') return
+      logStartup(`appUpdater failed to load; this build will not update itself: ${err instanceof Error ? err.stack ?? err.message : String(err)}`)
+    })
 
   // In-app purchases, on the Mac App Store build only (billingConfig.js; every
   // other build is free). Registered once: its handlers are app-wide. The

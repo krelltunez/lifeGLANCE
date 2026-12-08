@@ -49,6 +49,7 @@
     "@glance-apps/intents": "1.7.0",
     "@glance-apps/sync": "2.5.0",
     "date-fns": "^3.6.0",
+    "electron-updater": "6.8.11",
     "i18next": "^26.3.1",
     "i18next-browser-languagedetector": "^8.2.1",
     "react": "^18.3.1",

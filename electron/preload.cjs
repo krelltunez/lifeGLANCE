@@ -89,6 +89,22 @@ contextBridge.exposeInMainWorld('lifeGlanceDesktop', {
     makeDir: (options) => ipcRenderer.invoke('icloud:make-dir', options),
     onChanged: (listener) => subscribe('icloud:changed', listener),
   },
+  // In-app updates (direct-download builds; electron/appUpdater.js). The main
+  // process owns the updater: the page reads a snapshot and asks for a check,
+  // a download, the restart that installs it, or the automatic-download
+  // setting. The snapshot is { supported, installsOnQuit, phase, version,
+  // percent, error, checkedAt, checkFailed, autoDownload, currentVersion,
+  // releaseUrl }; installsOnQuit is false for a .deb, whose install asks for a
+  // password and so waits for the user (electron/appUpdaterDeb.js). The Mac
+  // App Store build contains no updater, and its page never calls these.
+  updater: {
+    get: () => ipcRenderer.invoke('updater:get'),
+    check: () => ipcRenderer.invoke('updater:check'),
+    download: () => ipcRenderer.invoke('updater:download'),
+    install: () => ipcRenderer.invoke('updater:install'),
+    setAutoDownload: (value) => ipcRenderer.invoke('updater:set-auto-download', value),
+    onState: (listener) => subscribe('updater:state', listener),
+  },
   // In-app purchases on the Mac App Store build: the ElectronBillingApi of
   // @glance-apps/billing, whose main half registers these channels. No other
   // build registers them, and no other build's page calls them.

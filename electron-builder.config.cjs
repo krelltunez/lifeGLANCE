@@ -17,7 +17,7 @@
 //   profile at electron/lifeglance.mas.provisionprofile (git-ignored) or
 //   wherever MAC_PROVISIONING_PROFILE points.
 
-const { readdirSync } = require('node:fs')
+const { existsSync, readdirSync, readFileSync } = require('node:fs')
 const path = require('node:path')
 
 // The shipped languages, read from where i18n loads them, so a new locale
@@ -36,6 +36,48 @@ const hasCert = Boolean(process.env.CSC_LINK)
 // MAS build. Such a build signs from the keychain (no CSC_LINK) and must never
 // inherit the ad-hoc `identity: null` below, which would skip signing.
 const isMasBuild = process.env.LIFEGLANCE_APP_ID === 'com.lifeglance'
+
+// The in-app updater's library and everything it loads, by package name:
+// electron-updater, then each of its dependencies, found the way Node's
+// require finds them (its own node_modules first, then the ones above). The
+// package ships no node_modules otherwise (see files), so each of these is
+// let back in by name; a dependency a later version gains is picked up here
+// rather than missing from the installed app.
+//
+// By name, under node_modules/, and not by the folder npm installed it in:
+// electron-builder lays the production dependencies out afresh, and a copy
+// npm nested under electron-updater (its own semver, sax and
+// builder-util-runtime) lands at the top of the app's node_modules when
+// nothing else there claims the name (seen in a Linux package, 26.18). One
+// still nested in the output is inside electron-updater's own folder, which
+// is let in whole. builderConfig.test.js holds this to what the updater
+// loads.
+function updaterPackages(root = __dirname) {
+  const found = new Set()
+  const names = new Set()
+  const resolve = (from, name) => {
+    for (let dir = from; ; dir = path.dirname(dir)) {
+      const candidate = path.join(dir, 'node_modules', name)
+      if (existsSync(path.join(candidate, 'package.json'))) return candidate
+      if (dir === root || path.dirname(dir) === dir) return null
+    }
+  }
+  const walk = (dir) => {
+    if (found.has(dir)) return
+    found.add(dir)
+    const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf-8'))
+    names.add(pkg.name)
+    for (const name of Object.keys(pkg.dependencies || {})) {
+      const dep = resolve(dir, name)
+      if (!dep) throw new Error(`electron-updater needs ${name}, which is not installed: run npm ci`)
+      walk(dep)
+    }
+  }
+  const start = resolve(root, 'electron-updater')
+  if (!start) throw new Error('electron-updater is not installed: run npm ci')
+  walk(start)
+  return [...names].sort()
+}
 
 // CFBundleVersion for App Store uploads, which must strictly increase:
 // YYYYMMDD.HHMM from the build time (BUILD_NUMBER overrides). The marketing
@@ -74,6 +116,16 @@ module.exports = {
   // the Mac App Store build, electron/billingConfig.js), which itself imports
   // only electron and node builtins. Every build carries it, since main
   // imports it on every build. builderConfig.test.js holds all of this.
+  //
+  // The other is the in-app updater (electron/appUpdater*.js,
+  // docs/desktop-auto-update.md) and the electron-updater package it drives,
+  // in the direct-download builds only. The Mac App Store delivers its own
+  // updates and rejects an app that carries another mechanism, so that build
+  // has none of it: the modules are excluded by name, the library is never
+  // let back in, and main.js loads appUpdater.js with a dynamic import whose
+  // "module not found" is the design there. The exclusions are in this one
+  // array, after the inclusions they take back: a per-target files array is
+  // a separate matcher whose negations cannot exclude what this one includes.
   files: [
     'dist/**/*',
     'electron/*.js',
@@ -83,7 +135,22 @@ module.exports = {
     '!node_modules/**/*',
     'node_modules/@glance-apps/billing/package.json',
     'node_modules/@glance-apps/billing/dist/electron-main/**/*',
+    ...(isMasBuild
+      ? ['!electron/appUpdater*', '!**/node_modules/electron-updater/**']
+      : updaterPackages().map((name) => `node_modules/${name}/**/*`)),
   ],
+  // Where the in-app updater looks for a newer version: this repository's
+  // GitHub releases. Declaring it does two things at build time, and neither
+  // is an upload (every build script passes --publish never; the release job
+  // attaches the files). It writes resources/app-update.yml into the app,
+  // which is how the packaged updater knows its feed, and it writes the update
+  // metadata beside the installers: latest.yml (Windows), latest-mac.yml,
+  // latest-linux.yml and latest-linux-arm64.yml. Those name each installer
+  // with its size and sha512, and the release must carry them or installed
+  // apps cannot update (docs/desktop-app.md, "Releasing").
+  //
+  // null for the Mac App Store build: no feed is written into that bundle.
+  publish: isMasBuild ? null : { provider: 'github', owner: 'krelltunez', repo: 'lifeGLANCE' },
   mac: {
     // null: ad-hoc (no certificate); undefined: electron-builder picks the
     // Developer ID identity when CSC_LINK is set, or the distribution identity
@@ -128,6 +195,17 @@ module.exports = {
   win: {
     icon: 'electron/resources/icon.png',
     target: [{ target: 'nsis' }],
+  },
+  nsis: {
+    // No spaces in the installer's name, and that is load-bearing for updates.
+    // The default is "lifeGLANCE Setup 5.3.0.exe". GitHub renames an uploaded
+    // asset with spaces (to lifeGLANCE.Setup.5.3.0.exe), while latest.yml,
+    // written at build time, would name it lifeGLANCE-Setup-5.3.0.exe: the
+    // updater would then ask for a file the release does not have. This
+    // pattern is the name the release assets have always ended up with, so the
+    // file, latest.yml and the published asset agree, and existing download
+    // links keep working.
+    artifactName: '${productName}.Setup.${version}.${ext}',
   },
   // The AppImage's own options: forces the arch into every AppImage name (x64
   // otherwise loses its suffix and gets downloaded onto ARM), without renaming

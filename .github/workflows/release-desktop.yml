@@ -7,6 +7,12 @@
 # Android APK's release, for instance), else attached to a new draft. A
 # published release stays published.
 #
+# The installers carry their update feed (latest*.yml, and the blockmaps that
+# let an update download only what changed): the direct-download builds
+# update themselves from the release GitHub marks as latest
+# (docs/desktop-auto-update.md). Each build host checks the feed it wrote,
+# and the release job checks all four together before anything is attached.
+#
 # A tagged macOS build must be signed: without the signing secrets the job
 # fails rather than publish a build Gatekeeper warns about, and that macOS may
 # not let read the iCloud folder.
@@ -96,16 +102,32 @@ jobs:
         if: runner.os != 'macOS'
         run: npm run build:electron:release
 
+      # The in-app updater reads latest*.yml from the release and downloads
+      # the installer it names, so the two have to agree: every name in the
+      # feed is a file that was built, under a name GitHub will keep as
+      # uploaded, with the recorded size and checksum, and the packaged app
+      # knows where its feed is (docs/desktop-auto-update.md). Checked here,
+      # on the host that built them, so a manual dispatch catches a packaging
+      # change that would stop installed apps from updating.
+      - name: Verify update metadata
+        run: node scripts/verify-update-metadata.mjs --build
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.os }}
+          # latest*.yml and the blockmaps are part of the release, not build
+          # leftovers: without latest*.yml an installed app cannot update, and
+          # the blockmaps let it download only what changed.
           path: |
             dist-app/*.dmg
             dist-app/*-mac.zip
             dist-app/*.exe
             dist-app/*.AppImage
             dist-app/*.deb
+            dist-app/latest*.yml
+            dist-app/*.exe.blockmap
+            dist-app/*-mac.zip.blockmap
           if-no-files-found: error
 
   release:
@@ -116,12 +138,28 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Only for scripts/: the check below has no dependencies to install.
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Download artifacts
         uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
 
+      # All four feeds (Windows, macOS, Linux x64 and arm64), each naming
+      # installers that are in this set under exactly these names. A release
+      # that fails this would, once published, leave installed apps unable to
+      # update, so nothing is attached.
+      - name: Verify the release can update installed apps
+        run: node scripts/verify-update-metadata.mjs --release artifacts
+
+      # A new release is a draft, which installed apps cannot see: its feed
+      # goes live when a person publishes it. A release that already exists
+      # (the Android APK's) may already be published, so there the installers
+      # go up first and the feeds last, and no app is pointed at an installer
+      # that is not there yet.
       - name: Add the files to the tag's release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -131,7 +169,10 @@ jobs:
           files=(artifacts/*)
           if [ ${#files[@]} -eq 0 ]; then echo "no artifacts" >&2; exit 1; fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            installers=()
+            for f in "${files[@]}"; do case "$f" in artifacts/latest*.yml) ;; *) installers+=("$f") ;; esac; done
+            gh release upload "$TAG" "${installers[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" artifacts/latest*.yml --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" "${files[@]}" --draft --title "$TAG" --notes "" --verify-tag --repo "$GITHUB_REPOSITORY"
           fi
