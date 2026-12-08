@@ -50,7 +50,9 @@ const ACK = {
   // only tar 8 fixes them; GHSA-ph3c-p786-j4rp was fixed in 7.5.24, which is
   // what the lockfile has. GHSA-9239-v992-p74f, found 2026-12-05 (an
   // allocation that bypasses maxDecompressionRatio), is fixed only in tar 8
-  // too. Deferred, not forced with an override: tar 8 is a
+  // too. So are GHSA-5qxq-cgm8-6j7r and GHSA-343g-5v7x-x325, found 2026-12-07:
+  // a deep or uncapped symlink linkpath drives quadratic work in the async
+  // extract's path reservation until the process runs out of memory. Deferred, not forced with an override: tar 8 is a
   // rewrite in which extract() without `file` returns a Promise instead of a
   // stream, and node-gyp (via @electron/rebuild) pipes its header download into
   // exactly that stream (dayGLANCE's audit-check.mjs has the detail). Revisit
@@ -61,6 +63,7 @@ const ACK = {
     'GHSA-98v3-7xjr-fg83', 'GHSA-wpwg-r92p-fjjh', 'GHSA-rgjp-p5j7-w36x', 'GHSA-qv2w-fc3h-pm27',
     'GHSA-p96f-8xj2-g85p', 'GHSA-mpg7-vg3p-wc3m', 'GHSA-ffhw-4r4q-5cwv', 'GHSA-7c32-79xj-j3jp',
     'GHSA-72fp-85cc-g945', 'GHSA-xm6h-2993-3ch9', 'GHSA-9hmx-4f52-v64x', 'GHSA-9239-v992-p74f',
+    'GHSA-5qxq-cgm8-6j7r', 'GHSA-343g-5v7x-x325',
   ].map((id) => [id, {
     disposition: 'defer', pkg: 'tar (via @capacitor/cli; electron-builder: @electron/rebuild node-gyp)',
     reason: "A crafted archive can place links outside the extraction directory, forge entry attributes, or hang or crash the extract. Build-only: the Capacitor CLI extracts only the platform templates shipped inside its own package, and the desktop packager only node-gyp's Node headers, downloaded from nodejs.org over HTTPS and checked against SHA-256 sums. Fixed only in tar 8, which these tools cannot take yet (see above).",
