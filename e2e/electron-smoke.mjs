@@ -24,7 +24,8 @@
 //   - secure storage round-trips where the OS protects secrets;
 //   - Direct Access: a picked folder, files by path, confined to it;
 //   - the application menu takes the page's language;
-//   - the update check answers;
+//   - the update check answers, and the in-app updater answers with its
+//     snapshot;
 //   - iCloud: answered through the bridge on macOS, absent everywhere else;
 //   - the wake signal reaches the page;
 //   - the permissions the page is granted, and one it is not;
@@ -108,7 +109,7 @@ try {
   check(info?.platform === mainPlatform, `bridge reports the platform (${info?.platform})`)
   check(info?.version === version, `bridge reports version ${version} (${info?.version})`)
   check(info?.isMAS === false, 'bridge reports a build that is not the Mac App Store one')
-  check(JSON.stringify(bridge?.groups) === JSON.stringify(['billing', 'directAccess', 'http', 'icloud', 'info', 'secureStore', 'shell', 'vaultSse']), `bridge exposes its groups (${bridge?.groups})`)
+  check(JSON.stringify(bridge?.groups) === JSON.stringify(['billing', 'directAccess', 'http', 'icloud', 'info', 'secureStore', 'shell', 'updater', 'vaultSse']), `bridge exposes its groups (${bridge?.groups})`)
 
   // This build is free (docs/desktop-app.md, "Billing"): only the Mac App
   // Store one sells. The page builds no billing adapter, so nothing is gated,
@@ -401,6 +402,13 @@ try {
   // The update check answers: null, or a release this OS can install. Never a throw.
   const update = await page.evaluate(() => window.lifeGlanceDesktop.shell.latestRelease())
   check(update === null || (typeof update?.version === 'string' && /^https:\/\/github\.com\//.test(update.url)), `the update check answers (${JSON.stringify(update)})`)
+
+  // The in-app updater answers with its snapshot (docs/desktop-auto-update.md).
+  // Not an AppImage and not dpkg's: Linux's unpacked app does not update
+  // itself, and keeps the release notice.
+  const updater = await page.evaluate(() => window.lifeGlanceDesktop.updater.get().then((r) => r, (e) => `threw: ${e}`))
+  check(typeof updater?.supported === 'boolean' && (mainPlatform !== 'linux' || updater.supported === false),
+    `the in-app updater answers (${JSON.stringify(updater)})`)
 
   // iCloud Drive is macOS's. Elsewhere the page's bridge is null (so the Cloud
   // Sync section and the first-run question never appear), and main answers

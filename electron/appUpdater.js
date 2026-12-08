@@ -87,6 +87,29 @@ async function loadUpdater(mode, feed, log) {
  * @returns {Promise<AppUpdaterHandle>}
  */
 export async function registerAppUpdater(deps) {
+  // The channels are registered before anything below is awaited (on Linux a
+  // dpkg query, then loading the library). The page asks for the snapshot as
+  // soon as it loads; a channel with no handler yet refuses it, and the page
+  // would show the release notice until the first state change. A handler
+  // that is there answers as soon as the controller exists.
+  /** @type {(controller: import('./appUpdaterController.js').UpdateController) => void} */
+  let controllerReady = () => {}
+  /** @type {Promise<import('./appUpdaterController.js').UpdateController>} */
+  const ready = new Promise((resolve) => { controllerReady = resolve })
+  // Main window only, like the other desktop settings: a restart must not be
+  // reachable from anywhere else.
+  /** @param {Electron.IpcMainInvokeEvent} event */
+  const fromMain = (event) => event.sender === deps.mainWebContents()
+  ipcMain.handle('updater:get', async (event) => (fromMain(event) ? (await ready).snapshot() : null))
+  ipcMain.handle('updater:check', async (event) => (fromMain(event) ? (await ready).check() : null))
+  ipcMain.handle('updater:download', async (event) => (fromMain(event) ? (await ready).download() : null))
+  ipcMain.handle('updater:install', async (event) => (fromMain(event) ? (await ready).install() : false))
+  ipcMain.handle('updater:set-auto-download', async (event, value) => {
+    if (!fromMain(event)) return null
+    const controller = await ready
+    return typeof value === 'boolean' ? controller.setAutoDownload(value) : controller.snapshot()
+  })
+
   const feed = devFeedUrl(app.isPackaged, process.env)
   const isAppImage = Boolean(process.env.APPIMAGE)
   const mode = updateMode({
@@ -140,17 +163,7 @@ export async function registerAppUpdater(deps) {
     now: () => Date.now(),
   })
 
-  // Main window only, like every other call the page makes: a restart must
-  // not be reachable from anywhere else.
-  const fromMain = (event) => event.sender === deps.mainWebContents()
-  ipcMain.handle('updater:get', (event) => (fromMain(event) ? controller.snapshot() : null))
-  ipcMain.handle('updater:check', (event) => (fromMain(event) ? controller.check() : null))
-  ipcMain.handle('updater:download', (event) => (fromMain(event) ? controller.download() : null))
-  ipcMain.handle('updater:install', (event) => (fromMain(event) ? controller.install() : false))
-  ipcMain.handle('updater:set-auto-download', (event, value) => {
-    if (!fromMain(event)) return null
-    return typeof value === 'boolean' ? controller.setAutoDownload(value) : controller.snapshot()
-  })
+  controllerReady(controller)
 
   if (updater) {
     // Emitted when a quit for an update really starts: by Electron on macOS,
