@@ -76,7 +76,7 @@
   "webdavEnableNote": "Mit jedem WebDAV-Server synchronisieren (Nextcloud, ownCloud usw.). Schalte dies aus, um deine Verbindungsdaten zu behalten, aber die Synchronisierung auf diesem Gerät zu stoppen — zum Beispiel beim vollständigen Wechsel zu GLANCEvault.",
   "vaultSectionTitle": "GLANCEvault",
   "vaultBetaBadge": "BETA",
-  "vaultExperimentalNote": "Experimentell. Erfordert einen selbst gehosteten GLANCEvault-Server. Für die meisten Nutzer nicht empfohlen.",
+  "vaultSelfHostedNote": "Erfordert einen selbst gehosteten GLANCEvault-Server.",
   "vaultCoexistNote": "Zeilengenaue Datenbank-Synchronisierung. Läuft parallel zu WebDAV — beide Ebenen können gleichzeitig aktiviert sein.",
   "vaultEnableLabel": "Datenbank-Synchronisierung aktivieren",
   "vaultUrlLabel": "Vault-URL",
