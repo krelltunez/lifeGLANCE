@@ -76,7 +76,7 @@
   "webdavEnableNote": "同步至「WebDAV」服务器(如 Nextcloud, ownCloud…)。关闭后将保留连线设定，但「WebDAV同步」会停止—例如当您完全转用「GLANCEvault同步」。",
   "vaultSectionTitle": "「GLANCEvault同步」",
   "vaultBetaBadge": "测试版",
-  "vaultExperimentalNote": "[实验性功能]: 不建议一般用户使用。需自行架设「GLANCEvault」服务器作为存储库。",
+  "vaultSelfHostedNote": "需自行架设「GLANCEvault」服务器作为存储库。",
   "vaultCoexistNote": "数据库层级的同步，可与「WebDAV同步」并行启用",
   "vaultEnableLabel": "启用「GLANCEvault同步」",
   "vaultUrlLabel": "存储库网址(Vault URL)",

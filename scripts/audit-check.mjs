@@ -69,6 +69,21 @@ const ACK = {
     reason: "A crafted archive can place links outside the extraction directory, forge entry attributes, or hang or crash the extract. Build-only: the Capacitor CLI extracts only the platform templates shipped inside its own package, and the desktop packager only node-gyp's Node headers, downloaded from nodejs.org over HTTPS and checked against SHA-256 sums. Fixed only in tar 8, which these tools cannot take yet (see above).",
     review: '2026-12-31',
   }])),
+  // css-what: three advisories published 2026-12 (raw CSS delimiters re-emitted
+  // from a parsed selector, and deeply nested selectors overflowing the stack
+  // when parsed or serialized). Every css-what below 8.1.0 is affected, and
+  // 8.x is ESM-only. The one copy is css-what 6 under css-select 4 under
+  // node-html-parser 5.4.2, which @capacitor/assets pins exactly (still so in
+  // 4.0.0, its latest); css-select 4 require()s css-what 6's API, so an
+  // override is not a clean fix. Revisit when @capacitor/assets moves to a
+  // node-html-parser on css-select 6.
+  ...Object.fromEntries([
+    'GHSA-4x64-245j-54h4', 'GHSA-2xp8-p559-r942', 'GHSA-9j36-46c5-8qff',
+  ].map((id) => [id, {
+    disposition: 'defer', pkg: 'css-what (via @capacitor/assets: node-html-parser, css-select)',
+    reason: "A crafted CSS selector can be re-emitted with injected delimiters or exhaust the call stack. Build-only (`npm ls css-what --omit=dev` finds none): @capacitor/assets runs by hand to generate icons and splash screens. css-what parses selectors, not pages, and the only selectors it is given are two fixed strings in @capacitor/assets' own code (for reading the iPhone sizes table on Apple's design guidelines page, fetched over HTTPS). Fixed only in css-what 8.1.0, which css-select 4 cannot take (see above).",
+    review: '2026-12-31',
+  }])),
 };
 
 // One lockfile here (lastGLANCE's copy also audits its Stream Deck plugin).

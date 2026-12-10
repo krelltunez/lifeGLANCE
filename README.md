@@ -257,6 +257,16 @@ By default all data stays on your device, stored locally using IndexedDB — not
 
 On iPhone, iPad and the Mac desktop app, lifeGLANCE syncs through **iCloud** with nothing to set up: every device signed in to the same Apple ID stays in step, protected by Apple's iCloud encryption. It can be switched off per device in Cloud Sync, and a fresh install that finds a timeline in iCloud asks before restoring it. See [docs/icloud-sync.md](docs/icloud-sync.md).
 
+**WebDAV** needs a server that stores ordinary files: Nextcloud, Synology, Seafile or any generic WebDAV server. Calendar-only servers such as Radicale and Baïkal accept only calendar and contact data, so they refuse the sync file (usually with a 403).
+
+### GLANCEvault (Beta)
+
+[GLANCEvault](https://github.com/glance-apps/glance-vault) is a database sync server we designed for the GLANCE apps, and the sync we recommend if you self-host. Instead of passing one file back and forth, it stores your data as individual records, so devices send only what changed and pick up each other's edits in real time. Everything is end-to-end encrypted with your sync passphrase before it leaves the device. It runs alongside WebDAV, so you can try it without giving WebDAV up.
+
+**Setup:** install the server by following the [GLANCEvault repository](https://github.com/glance-apps/glance-vault). Then open **Cloud Sync** in lifeGLANCE, turn on **Enable database sync** under GLANCEvault, and enter the vault URL, device token, account ID and your sync passphrase.
+
+### Local storage
+
 | Store | Contents |
 |---|---|
 | IndexedDB `milestones` | Milestone records (text fields, flags) |

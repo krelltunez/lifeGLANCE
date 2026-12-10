@@ -621,9 +621,7 @@ export default function CloudSyncModal({ syncStatus, syncError, syncHalted, last
               background: 'rgba(var(--amber-bright-rgb, 245,158,11), 0.18)', color: 'var(--amber-bright)',
             }}>{t('vaultBetaBadge')}</span>
           </div>
-          <p className="settings-note" style={{ marginTop: '0.3rem', marginBottom: '0.5rem', color: 'var(--amber-bright)', display: 'flex', gap: '0.35rem' }}>
-            <span aria-hidden="true">&#9888;</span>{t('vaultExperimentalNote')}
-          </p>
+          <p className="settings-note" style={{ marginTop: '0.3rem', marginBottom: '0.5rem' }}>{t('vaultSelfHostedNote')}</p>
           <p className="settings-note" style={{ marginTop: '0.15rem', marginBottom: '0.5rem' }}>{t('vaultCoexistNote')}</p>
           <label className="settings-toggle-row">
             <span className="settings-toggle-label">{t('vaultEnableLabel')}</span>
