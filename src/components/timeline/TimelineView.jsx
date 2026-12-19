@@ -43,6 +43,7 @@ import { useIdleMode } from '../../hooks/useIdleMode.js'
 import { enterFullscreen, exitFullscreen, isFullscreen } from '../../utils/fullscreen.js'
 import { toggleTheme } from '../../utils/theme'
 import { relativeLabel, ageAtDate, calendarYear } from '../../utils/dates'
+import { onThisDayMilestones } from '../../utils/onThisDay'
 import { useIntentPoller, localDay, lastglanceMilestoneId, inboundAlreadyHandled } from '../../hooks/useIntentPoller.js'
 import { consumeWidgetLaunchTarget } from '../../native/widgetBridge.js'
 import { emitCreateForMilestone, emitRescheduledNotify, emitStateNotify, isIntegrationEnabled } from '../../lib/intentsTransport.js'
@@ -602,19 +603,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   const hiddenMilestones = milestones.filter(m => m.mainTimelineVisibility === 'hidden')
 
   // ── "On this day" — milestones that share today's month (and day if precision allows) ──
-  const onThisDayItems = React.useMemo(() => {
-    const today = new Date()
-    const todayMonth = today.getMonth() + 1
-    const todayDay   = today.getDate()
-    return milestones.filter(m => {
-      if (new Date(m.date) >= today) return false
-      if (m.date_precision === 'year') return false
-      const d = new Date(m.date)
-      const sameMonth = d.getMonth() + 1 === todayMonth
-      if (m.date_precision === 'month') return sameMonth
-      return sameMonth && d.getDate() === todayDay
-    }).sort((a, b) => new Date(b.date) - new Date(a.date))
-  }, [milestones])
+  const onThisDayItems = React.useMemo(() => onThisDayMilestones(milestones), [milestones])
 
   // ── Past / future for stat panel ─────────────────────────────────────────────
   const now    = new Date()

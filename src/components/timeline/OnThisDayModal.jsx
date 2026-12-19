@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDateDisplay } from '../../utils/dates'
+import { yearsAgo } from '../../utils/onThisDay'
 
 export default function OnThisDayModal({ items, onClose, onSelect }) {
   const { t } = useTranslation('timeline')
@@ -10,10 +11,6 @@ export default function OnThisDayModal({ items, onClose, onSelect }) {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [onClose])
-
-
-  const today     = new Date()
-  const todayYear = today.getFullYear()
 
   return (
     <div className="sheet-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
@@ -25,7 +22,7 @@ export default function OnThisDayModal({ items, onClose, onSelect }) {
 
         <div className="otd-list">
           {items.map(m => {
-            const yearsAgo = todayYear - new Date(m.date).getFullYear()
+            const years = yearsAgo(m.date)
             return (
               <div key={m.id} className="otd-item" onClick={() => onSelect(m)}>
                 <div className="otd-dot" style={{ background: m.color }} />
@@ -33,9 +30,9 @@ export default function OnThisDayModal({ items, onClose, onSelect }) {
                   <div className="otd-title">{m.title}</div>
                   <div className="otd-meta">
                     {formatDateDisplay(m.date, m.date_precision)}
-                    {yearsAgo > 0 && (
+                    {years > 0 && (
                       <span className="otd-years">
-                        {' '}· {t('yearsAgo', { count: yearsAgo })}
+                        {' '}· {t('yearsAgo', { count: years })}
                       </span>
                     )}
                     {m.date_precision === 'month' && (
