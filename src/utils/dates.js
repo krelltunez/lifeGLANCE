@@ -29,7 +29,7 @@ export function ageAtDate(birthdayStr, targetDateStr) {
 // Converts a UTC-midnight ISO date string to a local Date at noon on the same
 // calendar date, so date-fns comparisons use the intended day regardless of
 // the user's UTC offset.
-function toLocalNoon(dateStr) {
+export function toLocalNoon(dateStr) {
   const d = new Date(dateStr)
   return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0)
 }
