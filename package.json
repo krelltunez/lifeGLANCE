@@ -84,6 +84,7 @@
     "@xmldom/xmldom@0.9": "^0.9.12",
     "minimatch@9": "^11.0.10",
     "minimatch@10": "^11.0.10",
+    "semver@7.7": "^7.8.6",
     "global-agent": "^4.1.8",
     "eslint-plugin-react": {
       "eslint": "$eslint"
