@@ -4,7 +4,7 @@ import React, {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { dateToX, getTimeRangeForView, getTickMarks, assignLanes, getMsPerPx, computePinchZoom } from '../../utils/timeline'
-import { relativeLabel, formatDateDisplay, ageAtDate, formatDuration } from '../../utils/dates'
+import { relativeLabel, formatDateDisplay, ageAtDate, calendarYear, chapterSpan } from '../../utils/dates'
 import { dbGetMedia, dbGetPhoto } from '../../data/db'
 import { buildChapterLanes, buildSwimlanes, packMarkers } from '../../utils/categoryLanes'
 import { isRealBlobHash, fetchThumbnailBytes, fetchFullResBytes } from '../../blobs/milestoneMedia.js'
@@ -28,14 +28,6 @@ function assignChapterRows(chapters) {
     else rowEnds[row] = e
     return { ...chapter, _row: row }
   })
-}
-
-// Human-readable elapsed duration, e.g. "3 yrs, 6 mo" or "8 mo", localized.
-// For ongoing chapters (endIso is null) uses today as the end.
-function chapterSpan(startIso, endIso) {
-  const s = new Date(startIso), e = endIso ? new Date(endIso) : new Date()
-  const totalMonths = (e.getFullYear() - s.getFullYear()) * 12 + (e.getMonth() - s.getMonth())
-  return formatDuration({ years: Math.floor(totalMonths / 12), months: totalMonths % 12 })
 }
 
 // Word-wrap title to at most 2 lines given a max-chars-per-line limit.
@@ -648,8 +640,8 @@ const Timeline = forwardRef(function Timeline(
                     : (chapter.title.length <= labelMaxCh ? chapter.title : chapter.title.slice(0, labelMaxCh - 1) + '…'))
                 : ''
 
-              const startYear = new Date(chapter.start).getFullYear()
-              const endYear   = chapter.end ? new Date(chapter.end).getFullYear() : null
+              const startYear = calendarYear(chapter.start)
+              const endYear   = chapter.end ? calendarYear(chapter.end) : null
 
               return (
                 <g key={chapter.id}
@@ -1065,7 +1057,7 @@ const Timeline = forwardRef(function Timeline(
 
           const count     = group.length
           const colors    = [...new Map(group.map(m => [m.color, m.color])).values()].slice(0, 5)
-          const years     = group.map(m => new Date(m.date).getFullYear())
+          const years     = group.map(m => calendarYear(m.date))
           const minY      = Math.min(...years)
           const maxY      = Math.max(...years)
           const rangeLabel = minY === maxY ? String(minY) : `${minY}–${maxY}`

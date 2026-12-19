@@ -42,7 +42,7 @@ import * as audio from '../../utils/audio'
 import { useIdleMode } from '../../hooks/useIdleMode.js'
 import { enterFullscreen, exitFullscreen, isFullscreen } from '../../utils/fullscreen.js'
 import { toggleTheme } from '../../utils/theme'
-import { relativeLabel, ageAtDate } from '../../utils/dates'
+import { relativeLabel, ageAtDate, calendarYear } from '../../utils/dates'
 import { onThisDayMilestones } from '../../utils/onThisDay'
 import { useIntentPoller, localDay, lastglanceMilestoneId, inboundAlreadyHandled } from '../../hooks/useIntentPoller.js'
 import { consumeWidgetLaunchTarget } from '../../native/widgetBridge.js'
@@ -1200,7 +1200,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
         // Generate one instance per year from base year to chosen end year (max +99)
         const rid      = uid()
         const baseDate = new Date(milestoneData.date)
-        const baseYear = baseDate.getFullYear()
+        const baseYear = calendarYear(baseDate)
         const reqEnd   = milestoneData.recurrenceEndYear ?? Math.max(baseYear, new Date().getFullYear()) + 3
         const dates    = expandAnnualDates(baseDate, reqEnd)
         // Which data repeats to every year (default: base-year only). note/link are
@@ -1210,7 +1210,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
         const rep      = milestoneData.repeatData ?? { note: false, link: false, photo: false, media: false }
         const created  = []
         for (const d of dates) {
-          const isBase    = d.getFullYear() === baseYear
+          const isBase    = calendarYear(d) === baseYear
           const wantPhoto = (isBase || rep.photo) && !!milestoneData.has_photo
           const wantMedia = (isBase || rep.media) && !!newMediaType
           const m = await addMilestone({
@@ -1823,7 +1823,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     const now = Date.now()
     if (watchTheme === 'year') {
       const y = new Date().getFullYear()
-      return sorted.filter(m => new Date(m.date).getFullYear() === y)
+      return sorted.filter(m => calendarYear(m.date) === y)
     }
     if (watchTheme === 'future') return sorted.filter(m => new Date(m.date).getTime() >= now)
     if (watchTheme === 'photos') return sorted.filter(m => m.has_photo)
@@ -1840,7 +1840,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     const y   = new Date().getFullYear()
     const opts = [
       { key: 'all',    label: t('watchThemeAll'),    count: filteredMilestones.length },
-      { key: 'year',   label: t('watchThemeYear'),   count: filteredMilestones.filter(m => new Date(m.date).getFullYear() === y).length },
+      { key: 'year',   label: t('watchThemeYear'),   count: filteredMilestones.filter(m => calendarYear(m.date) === y).length },
       { key: 'future', label: t('watchThemeFuture'), count: filteredMilestones.filter(m => new Date(m.date).getTime() >= now).length },
       { key: 'photos', label: t('watchThemePhotos'), count: filteredMilestones.filter(m => m.has_photo).length },
     ]

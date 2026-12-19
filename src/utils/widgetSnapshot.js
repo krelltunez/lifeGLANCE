@@ -1,4 +1,5 @@
 import { applyRecurFilter } from './timeline'
+import { calendarYear } from './dates'
 import { precomputeEndpoints, getMilestoneVisibility } from './visibility'
 
 // Builds a compact, render-ready snapshot of timeline state for native home-screen
@@ -111,7 +112,7 @@ export function buildWidgetSnapshot(milestones = [], chapters = [], birthday = n
 
   // Milestones dated within the current calendar year (for the stats widget).
   const thisYear = now.getFullYear()
-  const thisYearCount = visible.filter(m => new Date(m.date).getFullYear() === thisYear).length
+  const thisYearCount = visible.filter(m => calendarYear(m.date) === thisYear).length
 
   // Resolve each color pin slot (slot → milestone id, set in the app) to its milestone.
   // Only set+found slots are included — unset slots are omitted, not stored as null, so
