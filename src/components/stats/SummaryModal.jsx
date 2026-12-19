@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDuration } from '../../utils/dates'
+import { calendarYear, formatDuration } from '../../utils/dates'
 
 function formatSpan(ms) {
   const days   = ms / (24 * 3600 * 1000)
@@ -48,14 +48,14 @@ export default function SummaryModal({ milestones, onClose }) {
 
     const byYear = {}
     for (const m of deduped) {
-      const y = new Date(m.date).getFullYear()
+      const y = calendarYear(m.date)
       byYear[y] = (byYear[y] || 0) + 1
     }
     const busiestEntry = Object.entries(byYear).sort((a, b) => b[1] - a[1])[0]
 
     const byDecade = {}
     for (const m of deduped) {
-      const dec = Math.floor(new Date(m.date).getFullYear() / 10) * 10
+      const dec = Math.floor(calendarYear(m.date) / 10) * 10
       byDecade[dec] = (byDecade[dec] || 0) + 1
     }
     const decades      = Object.entries(byDecade).sort((a, b) => Number(a[0]) - Number(b[0]))

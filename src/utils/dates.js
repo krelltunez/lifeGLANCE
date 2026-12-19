@@ -34,6 +34,21 @@ function toLocalNoon(dateStr) {
   return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0)
 }
 
+// The calendar year of a stored date. Use this and not getFullYear(), which
+// reads the device's timezone: west of UTC a year-precision milestone (stored
+// as January 1, midnight UTC) comes out a year early.
+export function calendarYear(dateStr) {
+  return new Date(dateStr).getUTCFullYear()
+}
+
+// Whole months between a chapter's start and end, e.g. "3 yrs, 6 mo" or "8 mo",
+// localized. An ongoing chapter (endIso is null) runs to today.
+export function chapterSpan(startIso, endIso, now = new Date()) {
+  const s = toLocalNoon(startIso), e = endIso ? toLocalNoon(endIso) : now
+  const totalMonths = (e.getFullYear() - s.getFullYear()) * 12 + (e.getMonth() - s.getMonth())
+  return formatDuration({ years: Math.floor(totalMonths / 12), months: totalMonths % 12 })
+}
+
 // Describes the relative distance from now to `dateStr` as a translation key
 // plus the numbers to interpolate. Shared by relativeLabel() (plain string) and
 // AnimatedRelLabel (count-up). The keys live in the `common` namespace and wrap
