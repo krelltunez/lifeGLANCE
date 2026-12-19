@@ -72,4 +72,8 @@
     <string name="slot_rose">rosa</string>
     <string name="slot_teal">verde-azulado</string>
     <string name="slot_blue">azul</string>
+
+    <!-- The permission GLANCElauncher holds to show the lifeGLANCE page -->
+    <string name="launcher_permission_label">Ler dados do lifeGLANCE para o GLANCElauncher</string>
+    <string name="launcher_permission_description">Permite ao GLANCElauncher ler os seus marcos, capítulos e data de nascimento e enviar marcos para adicionar.</string>
 </resources>

@@ -23,6 +23,8 @@ object WidgetData {
     const val PREFS = "lifeglance_widget"
     const val KEY_SNAPSHOT = "snapshot"
     const val KEY_PENDING_TARGET = "pending_target"
+    // A chapter GLANCElauncher wants opened (MainActivity.EXTRA_LAUNCHER_CHAPTER_ID).
+    const val KEY_PENDING_CHAPTER = "pending_chapter"
     const val KEY_PENDING_ACTION = "pending_action"
     // JSON { "text": ..., "subject": ... } from an ACTION_SEND text share.
     const val KEY_PENDING_SHARE = "pending_share"

@@ -72,4 +72,8 @@
     <string name="slot_rose">rosa</string>
     <string name="slot_teal">verde acqua</string>
     <string name="slot_blue">blu</string>
+
+    <!-- The permission GLANCElauncher holds to show the lifeGLANCE page -->
+    <string name="launcher_permission_label">Leggere i dati di lifeGLANCE per GLANCElauncher</string>
+    <string name="launcher_permission_description">Consente a GLANCElauncher di leggere i tuoi traguardi, i capitoli e la data di nascita e di inviare traguardi da aggiungere.</string>
 </resources>

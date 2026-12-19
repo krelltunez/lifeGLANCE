@@ -699,8 +699,67 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     }
   }
 
+  // Widgets and GLANCElauncher show Me, so a target from one is looked up in
+  // every Life and opened in Me when the Life on screen doesn't hold it; the
+  // switch comes first, and the effect below opens it once Me is on screen.
+  // A ref for the mount-time listener, so it always runs this render's copy.
+  const pendingTargetRef = useRef(null)
+  const openTargetRef = useRef(null)
+  openTargetRef.current = (target) => {
+    const chapter = target.chapterId ? chapters.find(c => c.id === target.chapterId) : null
+    const m = target.milestoneId ? milestones.find(x => x.id === target.milestoneId) : null
+    if (!chapter && !m) {
+      const known = target.chapterId
+        ? allChapters.some(c => c.id === target.chapterId)
+        : allMilestones.some(x => x.id === target.milestoneId)
+      if (known && currentLifeId !== ME_LIFE_ID) {
+        pendingTargetRef.current = target
+        onSwitchLife(ME_LIFE_ID)
+      }
+      return
+    }
+    setComparing(false)
+    // Watch mode left running when the app was last left would carry the view
+    // on past the target. Ending it glides back to the view before it, which
+    // would outlast a chapter's zoom, so go straight there.
+    if (idle.active) {
+      const before = preIdleRef.current
+      idle.stop()
+      if (before) timelineRef.current?.jumpToPan(before.panMs)
+    }
+    if (chapter) {
+      setDetail(null)
+      // A second tap on the chapter already open leaves it open.
+      if (drilledChapter?.id === chapter.id) return
+      if (drilledChapter) exitDrillIn(true)
+      openChapterRef.current = chapter
+      setOpenChapterTick(n => n + 1)
+      return
+    }
+    setSelectedId(m.id)
+    setHighlightsActive(true)
+    timelineRef.current?.panToMs(new Date(m.date).getTime())
+    setDetail(m)
+  }
+  useEffect(() => {
+    const target = pendingTargetRef.current
+    if (!target || currentLifeId !== ME_LIFE_ID) return
+    pendingTargetRef.current = null
+    openTargetRef.current(target)
+  }, [currentLifeId])
+  // A chapter opens on the render after any chapter open before it has closed,
+  // so the view saved for leaving it is the timeline's own.
+  const openChapterRef = useRef(null)
+  const [openChapterTick, setOpenChapterTick] = useState(0)
+  useEffect(() => {
+    const chapter = openChapterRef.current
+    openChapterRef.current = null
+    if (chapter) handleChapterClick(chapter)
+  }, [openChapterTick]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── Widget deep-link ──────────────────────────────────────────────────────────
-  // A home-screen widget tap launches the app with a pending milestone target.
+  // A home-screen widget tap (or a tap in GLANCElauncher) launches the app with a
+  // pending milestone or chapter target.
   // Consume it on mount and on every resume (the native side clears it once read),
   // then center and open that milestone's detail. (milestonesRef is declared above.)
   useEffect(() => {
@@ -726,12 +785,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
         drainNextShareRef.current = true
         return
       }
-      const m = milestonesRef.current.find(x => x.id === target.milestoneId)
-      if (!m) return
-      setSelectedId(m.id)
-      setHighlightsActive(true)
-      timelineRef.current?.panToMs(new Date(m.date).getTime())
-      setDetail(m)
+      openTargetRef.current(target)
     }
     consumeNextTargetRef.current = handleTarget
     handleTarget()

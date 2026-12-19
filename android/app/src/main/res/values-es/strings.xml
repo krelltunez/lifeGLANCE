@@ -72,4 +72,8 @@
     <string name="slot_rose">rosa</string>
     <string name="slot_teal">verde azulado</string>
     <string name="slot_blue">azul</string>
+
+    <!-- The permission GLANCElauncher holds to show the lifeGLANCE page -->
+    <string name="launcher_permission_label">Leer datos de lifeGLANCE para GLANCElauncher</string>
+    <string name="launcher_permission_description">Permite a GLANCElauncher leer tus hitos, capítulos y fecha de nacimiento, y enviar hitos para añadir.</string>
 </resources>

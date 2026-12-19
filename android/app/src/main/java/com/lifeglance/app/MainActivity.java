@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.glanceapps.billing.BillingBridgePlugin;
 import com.lifeglance.app.directaccess.DirectAccessPlugin;
+import com.lifeglance.app.launcher.LauncherBridgePlugin;
 import com.lifeglance.app.media.MediaPickerPlugin;
 import com.lifeglance.app.sse.VaultSsePlugin;
 import com.lifeglance.app.widget.WidgetData;
@@ -20,12 +21,16 @@ public class MainActivity extends BridgeActivity {
 
     // Extra carrying the milestone id a widget tap wants the app to focus.
     public static final String EXTRA_WIDGET_MILESTONE_ID = "widget_milestone_id";
+    // Extra carrying the chapter id a tap in GLANCElauncher wants the app to open
+    // (docs/launcher-integration.md).
+    public static final String EXTRA_LAUNCHER_CHAPTER_ID = "launcher_chapter_id";
     // Extra carrying a widget action (e.g. "new" from the quick-add widget).
     public static final String EXTRA_WIDGET_ACTION = "widget_action";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(WidgetBridgePlugin.class);
+        registerPlugin(LauncherBridgePlugin.class);
         registerPlugin(BillingBridgePlugin.class);
         registerPlugin(WebDavHttpPlugin.class);
         registerPlugin(VaultSsePlugin.class);
@@ -46,19 +51,22 @@ public class MainActivity extends BridgeActivity {
         handleShareIntent(intent);
     }
 
-    // Stash a widget tap's milestone id where the web layer can read it via
+    // Stash a widget (or launcher) tap's target where the web layer can read it via
     // WidgetBridge.consumeLaunchTarget() once the WebView resumes.
     private void handleWidgetIntent(Intent intent) {
         if (intent == null) return;
         String milestoneId = intent.getStringExtra(EXTRA_WIDGET_MILESTONE_ID);
         String action      = intent.getStringExtra(EXTRA_WIDGET_ACTION);
-        if (milestoneId == null && action == null) return;
+        String chapterId   = intent.getStringExtra(EXTRA_LAUNCHER_CHAPTER_ID);
+        if (milestoneId == null && action == null && chapterId == null) return;
         var editor = getSharedPreferences(WidgetData.PREFS, MODE_PRIVATE).edit();
         if (milestoneId != null) editor.putString(WidgetData.KEY_PENDING_TARGET, milestoneId);
+        if (chapterId != null)   editor.putString(WidgetData.KEY_PENDING_CHAPTER, chapterId);
         if (action != null)      editor.putString(WidgetData.KEY_PENDING_ACTION, action);
         editor.apply();
         intent.removeExtra(EXTRA_WIDGET_MILESTONE_ID);
         intent.removeExtra(EXTRA_WIDGET_ACTION);
+        intent.removeExtra(EXTRA_LAUNCHER_CHAPTER_ID);
     }
 
     // Stash an ACTION_SEND text/link share where the web layer reads it via

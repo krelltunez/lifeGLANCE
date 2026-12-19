@@ -96,4 +96,8 @@
     <string name="slot_rose">rose</string>
     <string name="slot_teal">teal</string>
     <string name="slot_blue">blue</string>
+
+    <!-- The permission GLANCElauncher holds to show the lifeGLANCE page -->
+    <string name="launcher_permission_label">Read lifeGLANCE data for GLANCElauncher</string>
+    <string name="launcher_permission_description">Lets GLANCElauncher read your milestones, chapters and birth date, and send it milestones to add.</string>
 </resources>

@@ -158,9 +158,39 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- GLANCElauncher (docs/launcher-integration.md): the launcher snapshot,
+             read-only, and the receiver for milestones captured there. Both
+             behind the launcher permission declared below. -->
+        <provider
+            android:name=".launcher.LauncherProvider"
+            android:authorities="com.lifeglance.app.launcher"
+            android:exported="true"
+            android:readPermission="com.lifeglance.permission.LAUNCHER"
+            android:writePermission="com.lifeglance.permission.LAUNCHER" />
+        <receiver
+            android:name=".launcher.LauncherIntentReceiver"
+            android:exported="true"
+            android:permission="com.lifeglance.permission.LAUNCHER">
+            <intent-filter>
+                <action android:name="com.lifeglance.app.launcher.CREATE" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->
+
+    <!-- GLANCElauncher's permission to read the launcher snapshot and send
+         milestones. signature|knownSigner: lifeGLANCE's own signature, or the
+         LAUNCHER's certificate in res/values/launcher_certs.xml. knownSigner
+         exists from Android 12; below that only the signature half applies and
+         the launcher has no lifeGLANCE page. -->
+    <permission
+        android:name="com.lifeglance.permission.LAUNCHER"
+        android:label="@string/launcher_permission_label"
+        android:description="@string/launcher_permission_description"
+        android:protectionLevel="signature|knownSigner"
+        android:knownCerts="@array/launcher_known_certs" />
 
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

@@ -7,10 +7,13 @@
       (lifeglance-crypto IndexedDB), and the timeline database.
     * shared_prefs/lifeglance_widget.xml — widget hand-off snapshot (regenerated
       on first open).
+    * shared_prefs/lifeglance_launcher.xml — GLANCElauncher's snapshot and its
+      queued milestones, likewise.
   On API <=30 fullBackupContent controls both cloud and adb backup; there is no
   separate device-transfer channel to preserve at this API level.
 -->
 <full-backup-content>
     <exclude domain="root" path="app_webview" />
     <exclude domain="sharedpref" path="lifeglance_widget.xml" />
+    <exclude domain="sharedpref" path="lifeglance_launcher.xml" />
 </full-backup-content>
