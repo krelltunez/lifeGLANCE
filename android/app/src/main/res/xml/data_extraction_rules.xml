@@ -11,6 +11,8 @@
       a corruption failure mode too.
     * shared_prefs/lifeglance_widget.xml — the widget hand-off snapshot carries
       milestone names/dates in derived form; the app regenerates it on first open.
+    * shared_prefs/lifeglance_launcher.xml — GLANCElauncher's snapshot and its
+      queued milestones, likewise.
 
   Device-to-device transfer stays unrestricted: it is a direct, encrypted
   phone-to-phone copy that never lands on a server, so new-phone migration keeps
@@ -21,5 +23,6 @@
     <cloud-backup>
         <exclude domain="root" path="app_webview" />
         <exclude domain="sharedpref" path="lifeglance_widget.xml" />
+        <exclude domain="sharedpref" path="lifeglance_launcher.xml" />
     </cloud-backup>
 </data-extraction-rules>

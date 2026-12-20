@@ -171,6 +171,12 @@ const Timeline = forwardRef(function Timeline(
   useImperativeHandle(ref, () => ({
     resetPan: () => smoothPanTo(0),
     panToMs:  (targetMs) => smoothPanTo(targetMs - Date.now()),
+    // Straight to a pan, dropping any smooth pan still running.
+    jumpToPan: (pan) => {
+      if (animRef.current) cancelAnimationFrame(animRef.current)
+      panMsRef.current = pan
+      onPanMs(pan)
+    },
     // Immediate relative pan by a pixel distance (trackpad swipe / horizontal
     // wheel), converted with the same msPerPx as drag-panning. Positive = later.
     panByPx:  (px) => {

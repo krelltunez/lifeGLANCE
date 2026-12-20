@@ -48,17 +48,20 @@ public class WidgetBridgePlugin extends Plugin {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences(WidgetData.PREFS, Context.MODE_PRIVATE);
         String target = prefs.getString(WidgetData.KEY_PENDING_TARGET, null);
+        String chapter = prefs.getString(WidgetData.KEY_PENDING_CHAPTER, null);
         String action = prefs.getString(WidgetData.KEY_PENDING_ACTION, null);
         String share  = prefs.getString(WidgetData.KEY_PENDING_SHARE, null);
-        if (target != null || action != null || share != null) {
+        if (target != null || chapter != null || action != null || share != null) {
             prefs.edit()
                 .remove(WidgetData.KEY_PENDING_TARGET)
+                .remove(WidgetData.KEY_PENDING_CHAPTER)
                 .remove(WidgetData.KEY_PENDING_ACTION)
                 .remove(WidgetData.KEY_PENDING_SHARE)
                 .apply();
         }
         JSObject ret = new JSObject();
         ret.put("milestoneId", target); // null when nothing is pending
+        ret.put("chapterId", chapter);
         ret.put("action", action);
         ret.put("share", share);        // JSON string { text, subject } or null
         call.resolve(ret);

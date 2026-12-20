@@ -72,4 +72,8 @@
     <string name="slot_rose">Rosé</string>
     <string name="slot_teal">Petrol</string>
     <string name="slot_blue">Blau</string>
+
+    <!-- The permission GLANCElauncher holds to show the lifeGLANCE page -->
+    <string name="launcher_permission_label">lifeGLANCE-Daten für GLANCElauncher lesen</string>
+    <string name="launcher_permission_description">Erlaubt GLANCElauncher, deine Meilensteine, Kapitel und dein Geburtsdatum zu lesen und neue Meilensteine zu senden.</string>
 </resources>

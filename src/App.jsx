@@ -21,6 +21,7 @@ import { useVaultEventStream } from './hooks/useVaultEventStream'
 import { drainIntentsNow } from './hooks/useIntentPoller'
 import { buildWidgetSnapshot } from './utils/widgetSnapshot'
 import { pushWidgetSnapshot } from './native/widgetBridge'
+import { useLauncherBridge } from './hooks/useLauncherBridge'
 import { buildSpotlightIndex } from './utils/spotlightIndex'
 import { maybePushSpotlightIndex } from './native/spotlightBridge'
 import { useSubscription } from './billing/billing'
@@ -399,6 +400,10 @@ export default function App() {
       window.removeEventListener('lifeglance:widget-refresh', flush)
     }
   }, [milestones, chapters, screen])
+
+  // GLANCElauncher's lifeGLANCE page (docs/launcher-integration.md): pushes its
+  // snapshot and applies the milestones captured there. No-op off Android.
+  useLauncherBridge({ ready: screen === 'timeline', milestones, chapters, setMilestones, lastSynced })
 
   function handleOnboardingComplete(initial) {
     setMilestones(initial)

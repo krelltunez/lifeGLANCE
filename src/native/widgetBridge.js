@@ -4,7 +4,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 // iOS (WidgetBridgePlugin); a no-op on web and any platform without the plugin.
 //
 //   updateSnapshot({ json })   — persist the widget snapshot and refresh widgets
-//   consumeLaunchTarget()      — read + clear a pending deep-link target { milestoneId }
+//   consumeLaunchTarget()      — read + clear a pending deep-link target { milestoneId },
+//                                or { chapterId } from GLANCElauncher (Android)
 const WidgetBridge = registerPlugin('WidgetBridge')
 
 const isNative = () => Capacitor.isNativePlatform()
@@ -24,8 +25,8 @@ export async function pushWidgetSnapshot(snapshot) {
 
 // Returns a pending deep-link target a widget tap left behind, or null. The native
 // side clears it once read, so this is safe to call on every resume. A target is
-// either an action (e.g. { action: 'new' } from the quick-add widget) or a milestone
-// to focus ({ milestoneId }).
+// either an action (e.g. { action: 'new' } from the quick-add widget), a milestone
+// to focus ({ milestoneId }) or a chapter to open ({ chapterId }).
 export async function consumeWidgetLaunchTarget() {
   if (!isNative()) return null
   try {
@@ -39,6 +40,7 @@ export async function consumeWidgetLaunchTarget() {
       }
     }
     if (res?.milestoneId) return { milestoneId: res.milestoneId }
+    if (res?.chapterId) return { chapterId: res.chapterId }
     return null
   } catch (err) {
     console.warn('[widgetBridge] consumeLaunchTarget failed:', err)

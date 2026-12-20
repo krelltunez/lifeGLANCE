@@ -67,4 +67,8 @@
     <string name="slot_rose">玫瑰</string>
     <string name="slot_teal">青色</string>
     <string name="slot_blue">蓝色</string>
+
+    <!-- The permission GLANCElauncher holds to show the lifeGLANCE page -->
+    <string name="launcher_permission_label">为 GLANCElauncher 读取 lifeGLANCE 数据</string>
+    <string name="launcher_permission_description">允许 GLANCElauncher 读取你的里程碑、章节和出生日期，并发送要添加的里程碑。</string>
 </resources>

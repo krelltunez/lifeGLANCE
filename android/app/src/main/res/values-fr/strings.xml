@@ -72,4 +72,8 @@
     <string name="slot_rose">rose</string>
     <string name="slot_teal">sarcelle</string>
     <string name="slot_blue">bleu</string>
+
+    <!-- The permission GLANCElauncher holds to show the lifeGLANCE page -->
+    <string name="launcher_permission_label">Lire les données lifeGLANCE pour GLANCElauncher</string>
+    <string name="launcher_permission_description">Permet à GLANCElauncher de lire vos jalons, vos chapitres et votre date de naissance, et d\'envoyer des jalons à ajouter.</string>
 </resources>
