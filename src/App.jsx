@@ -29,6 +29,9 @@ import PaywallModal from './components/billing/PaywallModal'
 import ReviewerBanner from './components/billing/ReviewerBanner'
 import UpdateNotice from './components/ui/UpdateNotice'
 import { useAppUpdates } from './hooks/useAppUpdates'
+import { useMediaQuery } from './hooks/useMediaQuery'
+import { useFocusInView } from './hooks/useFocusInView'
+import { TURN_DEVICE_QUERY } from './utils/viewport'
 
 // Which Life is on screen, per device.
 const CURRENT_LIFE_KEY = 'lifeglance-current-life'
@@ -100,9 +103,8 @@ export default function App() {
   // path can't key off it — show unless already reviewer-unlocked.
   const devWall = import.meta.env.DEV && new URLSearchParams(location.search).has('wall')
 
-  const [portraitWarn, setPortraitWarn] = useState(
-    () => window.matchMedia('(orientation: portrait) and (max-width: 1024px)').matches
-  )
+  const portraitWarn = useMediaQuery(TURN_DEVICE_QUERY)
+  useFocusInView()
 
   // Lives, and the one on screen. The app state keeps every Life's milestones
   // and chapters, because sync has to see all of them; the timeline gets the
@@ -136,13 +138,6 @@ export default function App() {
   // Keep refs in sync with state every render
   useEffect(() => { milestonesRef.current = milestones }, [milestones])
   useEffect(() => { chaptersRef.current = chapters }, [chapters])
-
-  useEffect(() => {
-    const mq = window.matchMedia('(orientation: portrait) and (max-width: 1024px)')
-    const handler = (e) => setPortraitWarn(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
 
   // Lives change locally (the Lives sheet), through sync (both tiers announce
   // 'lifeglance:lives-changed'), and with a restore or a Life's deletion (which

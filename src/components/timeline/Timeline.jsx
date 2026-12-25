@@ -3,6 +3,7 @@ import React, {
   useImperativeHandle, forwardRef,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { dateToX, getTimeRangeForView, getTickMarks, assignLanes, getMsPerPx, computePinchZoom } from '../../utils/timeline'
 import { relativeLabel, formatDateDisplay, ageAtDate, calendarYear, chapterSpan } from '../../utils/dates'
 import { dbGetMedia, dbGetPhoto } from '../../data/db'
@@ -77,9 +78,8 @@ const Timeline = forwardRef(function Timeline(
 
   const wrapRef  = useRef(null)
   const [size, setSize] = useState({ w: 800, h: 340 })
-  const [compactLayout, setCompactLayout] = useState(
-    () => window.matchMedia('(max-height: 900px)').matches
-  )
+  // Viewport height for the compact layout (axis shift + all-above)
+  const compactLayout = useMediaQuery('(max-height: 900px)')
   const [photoTip,    setPhotoTip]    = useState(null) // { uri, x, y }
   const [chapterTip,  setChapterTip]  = useState(null) // { chapter, x, y } | null
   // The chapter label is centred on the pointer; near an edge of the window,
@@ -128,14 +128,6 @@ const Timeline = forwardRef(function Timeline(
   const drag            = useRef({ active: false, startX: 0, startPan: 0 })
   // Distinguishes single-click (drill-in) from double-click (edit) on chapter ribbons.
   const chapterClickTimer = useRef(null)
-
-  // Track viewport height for compact layout (axis shift + all-above)
-  useEffect(() => {
-    const mq = window.matchMedia('(max-height: 900px)')
-    const handler = (e) => setCompactLayout(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
 
   // Keep ref in sync when panMs changes from parent (e.g. minimap direct scrub)
   useEffect(() => { panMsRef.current = panMs }, [panMs])
@@ -261,7 +253,7 @@ const Timeline = forwardRef(function Timeline(
   const today    = new Date()
   const centerMs = today.getTime() + panMs
   const { startMs, endMs } = getTimeRangeForView(zoom, centerMs, viewMode, customHalfMs)
-  const ticks    = getTickMarks(zoom, startMs, endMs, w, i18n.language)
+  const ticks    = getTickMarks(zoom, startMs, endMs, w, i18n.language, remPx)
   const todayX   = dateToX(today.getTime(), startMs, endMs, w)
   const msPerPx  = getMsPerPx(zoom, w, customHalfMs)
   msPerPxRef.current = msPerPx

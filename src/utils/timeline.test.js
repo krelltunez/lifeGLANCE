@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyRecurFilter, assignLanes, computePinchZoom, PINCH_MIN_HALF_MS, PINCH_MAX_HALF_MS, getMsPerPx, pickWheelAxis, wheelDeltaPx, wheelPanPx, wheelPanMs, WHEEL_GESTURE_GAP_MS, WHEEL_LINE_PX } from './timeline'
+import { applyRecurFilter, getTickMarks, assignLanes, computePinchZoom, PINCH_MIN_HALF_MS, PINCH_MAX_HALF_MS, getMsPerPx, pickWheelAxis, wheelDeltaPx, wheelPanPx, wheelPanMs, WHEEL_GESTURE_GAP_MS, WHEEL_LINE_PX } from './timeline'
 
 // Helper to build a minimal milestone-like object
 function ms(id, dateStr, recurrence_id = null) {
@@ -290,5 +290,35 @@ describe('wheel pan conversion', () => {
     const msPerPx = getMsPerPx('years', 1000)
     expect(wheelPanMs({ deltaX: 50 }, msPerPx)).toBeCloseTo(50 * msPerPx)
     expect(wheelPanMs({ deltaX: 2, deltaMode: 1 }, msPerPx)).toBeCloseTo(2 * WHEEL_LINE_PX * msPerPx)
+  })
+})
+
+describe('getTickMarks: labels on a narrow timeline', () => {
+  const YEAR = 365.25 * 86400000
+  const NOW = Date.UTC(2026, 11, 25)
+  const labels = (zoom, halfYears, width, remPx, pan = 0) =>
+    getTickMarks(zoom, NOW + pan - halfYears * YEAR, NOW + pan + halfYears * YEAR, width, 'en', remPx).filter(t => t.label)
+
+  it('draws every label where there is room, and always without a text size', () => {
+    expect(labels('years', 10, 1400, 22)).toHaveLength(20)
+    expect(labels('years', 10, 393)).toHaveLength(20)
+  })
+  it.each([['years', 10], ['decades', 50], ['months', 1.5], ['weeks', 0.25]])(
+    '%s: no two labels touch at 360px', (zoom, half) => {
+      const shown = labels(zoom, half, 360, 22)
+      expect(shown.length).toBeGreaterThan(1)
+      for (let i = 1; i < shown.length; i++) {
+        const half = t => t.label.length * 0.6 * 22 * (t.major ? 0.69 : 0.56) / 2
+        expect(shown[i].x - half(shown[i])).toBeGreaterThan(shown[i - 1].x + half(shown[i - 1]))
+      }
+    })
+  it('keeps the same years while panning', () => {
+    for (let pan = 0; pan < 5 * YEAR; pan += YEAR / 3) {
+      for (const t of labels('years', 10, 393, 22, pan)) expect(Number(t.label) % 5).toBe(0)
+    }
+  })
+  it('keeps every tick, labelled or not', () => {
+    const args = ['years', NOW - 10 * YEAR, NOW + 10 * YEAR, 393, 'en']
+    expect(getTickMarks(...args, 22).map(t => t.x)).toEqual(getTickMarks(...args).map(t => t.x))
   })
 })

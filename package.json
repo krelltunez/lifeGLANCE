@@ -35,6 +35,7 @@
     "build:electron:release": "npm run build:electron -- --publish never",
     "build:electron:mas": "npm run build:electron:renderer && LIFEGLANCE_APP_ID=com.lifeglance electron-builder --config electron-builder.config.cjs --mac mas --universal --publish never",
     "build:electron:dir": "npm run build:electron:renderer && electron-builder --config electron-builder.config.cjs --dir --publish never",
+    "test:layout": "node e2e/short-viewport.mjs",
     "test:electron-smoke": "node e2e/electron-smoke.mjs",
     "audit": "node scripts/audit-check.mjs",
     "audit:deprecated": "node scripts/deprecation-check.mjs"
