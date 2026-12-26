@@ -67,8 +67,11 @@ describe('orientation on iOS', () => {
       expect(list(key)).toEqual(['UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'])
     }
   })
-  it('lets an unfolded iPhone Duo fill its screen upright, and leaves iPads as they were', () => {
-    expect(plist).not.toContain('<key>UIRequiresFullScreen</key>')
-    expect(plist).toMatch(/<key>UIRequiresFullScreen~ipad<\/key>\s*<true\/>/)
+  it('lets an unfolded iPhone Duo fill its screen upright', () => {
+    expect(plist).toMatch(/<key>UIRequiresFullScreen~iphone<\/key>\s*<false\/>/)
+  })
+  it('sets the plain key, the one App Store Connect reads for a landscape-only iPad app', () => {
+    expect(plist).toMatch(/<key>UIRequiresFullScreen<\/key>\s*<true\/>/)
+    expect(plist).not.toContain('UIRequiresFullScreen~ipad')
   })
 })
