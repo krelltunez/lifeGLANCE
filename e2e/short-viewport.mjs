@@ -268,10 +268,11 @@ test('a fold keeps the field being filled in on screen', async () => {
 })
 
 // The iOS keyboard shortens the web view (Keyboard in capacitor.config.js). What
-// is left on a folded Duo is 220px; the bottom inset is under the keys.
-for (const [name, height] of [['duoStripLeft', 220], ['duoStripRight', 220], ['duoOpen', 340], ['duoUpright', 620]]) {
+// is left on a folded Duo is some 168px, on a phone on its side 114px; the bottom
+// inset is under the keys.
+for (const [name, height] of [['phoneNotch', 114], ['duoStripLeft', 168], ['duoStripRight', 168], ['duoStripRight', 220], ['duoOpen', 340], ['duoUpright', 620]]) {
   for (const lang of ['en', 'de']) {
-    test(`${name} ${lang}: a sheet can be filled in and saved above the keyboard`, async () => {
+    test(`${name} ${lang}: a sheet can be filled in and saved above the keyboard (${height}px)`, async () => {
       const [w, h, insets] = INSET_SCREENS[name]
       const page = await openApp([w, h, { ...insets, bottom: 0 }], { lang })
       const font = () => page.evaluate(() => document.documentElement.style.fontSize)
@@ -292,7 +293,8 @@ for (const [name, height] of [['duoStripLeft', 220], ['duoStripRight', 220], ['d
             return { field: whole(document.activeElement), buttons: [...document.querySelectorAll('.sheet-actions button')].map(whole) }
           })
           expect(`${button}: the field is covered`, seen.field)
-          expect(`${button}: a button is out of view`, seen.buttons.length >= 2 && seen.buttons.every(Boolean))
+          // On an ordinary phone there is no room for both: the field wins.
+          if (height > 150) expect(`${button}: a button is out of view`, seen.buttons.length >= 2 && seen.buttons.every(Boolean))
           expect(`${button}: the text changed size`, await font() === before)
           await page.setViewportSize({ width: w, height: h })
           await page.waitForTimeout(150)

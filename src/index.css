@@ -3469,6 +3469,18 @@ html.desktop-darwin :is(.sheet-overlay, .search-overlay, .portrait-overlay) {
   .sheet > .sheet-actions .btn { padding: 0.4rem 0.6rem !important; font-size: 0.68rem !important; }
 }
 
+/* With a keyboard up. A folded Duo has some 170px left: the title row scrolls
+   away, the buttons stay. A phone on its side has some 115px, which cannot hold
+   both, and the field being typed in comes before the buttons. */
+@media (max-height: 300px) {
+  .sheet { scroll-padding: 0.4rem 0 2.6rem; }
+  .sheet > .sheet-header { position: static; }
+}
+@media (max-height: 150px) {
+  .sheet { scroll-padding: 0.4rem 0; }
+  .sheet > .sheet-actions { position: static; }
+}
+
 /* ─── Side insets ──────────────────────────────────────────────────────────── */
 /* Nothing to read or press lies under a camera strip or a notch: taps there do
    not reach the page. The bars keep their background across the whole window. */

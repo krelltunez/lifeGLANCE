@@ -8,11 +8,18 @@ import Capacitor
 // indexing shipped dead the first time: the class was written, compiled, and
 // never registered.
 class MainViewController: CAPBridgeViewController {
+    /// The "Done" bar is 68pt with the home indicator; no keyboard is this low.
+    private static let barOnlyBelow: CGFloat = 120
+    /// How long after a whole keyboard or a new window size a bar-only report
+    /// is taken for a slip.
+    private static let settling: TimeInterval = 2
+    private var wholeKeyboard: CGFloat = 0
+    private var wholeKeyboardUntil = Date.distantPast
     private var keyboardFit: DispatchWorkItem?
 
     override func capacitorDidLoad() {
         paintLaunchBackground()
-        fitAboveKeyboard()
+        watchKeyboard()
         bridge?.registerPluginInstance(WidgetBridgePlugin())
         bridge?.registerPluginInstance(VaultSsePlugin())
         bridge?.registerPluginInstance(SpotlightPlugin())
@@ -45,34 +52,44 @@ class MainViewController: CAPBridgeViewController {
 
     /// The keyboard plugin (resize: native) shortens the web view by whatever
     /// the last keyboardWillShow said. Unfolding an iPhone Duo with the keyboard
-    /// up sends one report for the whole keyboard and one for the "Done" bar
-    /// alone, in either order, and when the bar's came last the page ran on under
-    /// the keys. So once the reports and the plugin's own delayed resize are
-    /// over, hold the web view to where UIKit itself says the keyboard starts.
-    private func fitAboveKeyboard() {
-        for name in [UIResponder.keyboardWillShowNotification,
-                     UIResponder.keyboardDidShowNotification,
-                     UIResponder.keyboardDidChangeFrameNotification] {
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(keyboardMoved), name: name, object: nil)
-        }
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        // The guide follows the keyboard from when it is first asked for.
-        _ = view.window?.keyboardLayoutGuide
+    /// up, iOS sometimes ends with a report of the "Done" bar alone (68pt) while
+    /// the whole keyboard is on screen, and the page then ran on under the keys.
+    /// So a bar-only report that comes right after a whole keyboard, or right
+    /// after the window changed size with one up, is not believed: the web view
+    /// is held to the whole keyboard's height until iOS says it is hidden.
+    private func watchKeyboard() {
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(keyboardWillShow),
+                           name: UIResponder.keyboardWillShowNotification, object: nil)
+        center.addObserver(self, selector: #selector(keyboardWillHide),
+                           name: UIResponder.keyboardWillHideNotification, object: nil)
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
+        guard wholeKeyboard > 0 else { return }
+        wholeKeyboardUntil = Date() + Self.settling
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in self?.scheduleKeyboardFit(after: 0.6) }
     }
 
-    @objc private func keyboardMoved(_ note: Notification) {
-        // The plugin resizes this long after a report, plus 0.2 seconds.
+    @objc private func keyboardWillShow(_ note: Notification) {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        let isBarOnly = frame.height < Self.barOnlyBelow
+        if !isBarOnly {
+            wholeKeyboard = frame.height
+            wholeKeyboardUntil = Date() + Self.settling
+        } else if Date() > wholeKeyboardUntil {
+            wholeKeyboard = 0   // a hardware keyboard: the bar really is all there is
+        }
+        NSLog("KeyboardFit: reported %@, whole keyboard %.0f", NSCoder.string(for: frame), wholeKeyboard)
+        // The plugin resizes 0.2 seconds after the report's own duration.
         let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
         scheduleKeyboardFit(after: duration + 0.35)
+    }
+
+    @objc private func keyboardWillHide() {
+        wholeKeyboard = 0
+        keyboardFit?.cancel()
     }
 
     private func scheduleKeyboardFit(after delay: TimeInterval) {
@@ -85,15 +102,10 @@ class MainViewController: CAPBridgeViewController {
     private func fitWebViewToKeyboard() {
         // On an iPad the plugin has rules of its own (Stage Manager, a floating
         // keyboard).
-        guard UIDevice.current.userInterfaceIdiom == .phone,
-              let webView = webView, let window = webView.window, let parent = webView.superview
+        guard UIDevice.current.userInterfaceIdiom == .phone, wholeKeyboard > 0,
+              let webView = webView, let window = webView.window
         else { return }
-        window.layoutIfNeeded()
-        let keyboard = window.keyboardLayoutGuide.layoutFrame
-        // With no keyboard the guide is the bottom safe area: nothing to correct.
-        guard keyboard.height > window.safeAreaInsets.bottom + 1 else { return }
-        let top = parent.convert(keyboard, from: window).minY
-        let height = top - webView.frame.minY
+        let height = window.bounds.height - webView.frame.minY - wholeKeyboard
         guard height > 0, abs(height - webView.frame.height) > 1 else { return }
         NSLog("KeyboardFit: web view %.0f -> %.0f high", webView.frame.height, height)
         webView.frame.size.height = height
