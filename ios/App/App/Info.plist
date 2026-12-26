@@ -103,12 +103,16 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<!-- iPad only. On an iPhone Duo this key makes the unfolded screen keep the
-	     orientations above, so held upright the app was a strip between black
-	     bars. Without it the unfolded screen is filled either way up, while the
-	     folded one and every other iPhone still follow the list: landscape. -->
-	<key>UIRequiresFullScreen~ipad</key>
+	<!-- Off for iPhones only. On an iPhone Duo this key makes the unfolded
+	     screen keep the orientations above, so held upright the app was a strip
+	     between black bars. Without it the unfolded screen is filled either way
+	     up, while the folded one and every other iPhone still follow the list:
+	     landscape. The plain key has to stay: App Store Connect reads only that
+	     one, and without it refuses an iPad app that is landscape only. -->
+	<key>UIRequiresFullScreen</key>
 	<true/>
+	<key>UIRequiresFullScreen~iphone</key>
+	<false/>
 	<key>UIStatusBarHidden</key>
 	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
