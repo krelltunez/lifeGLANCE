@@ -151,6 +151,23 @@ describe('restoring a backup', () => {
     expect(() => s.backup.readBackup({ milestones: [], eras: [] })).toThrow(/Chapters rename/)
     expect(() => s.backup.readBackup({ hello: 1 })).toThrow(/not a lifeGLANCE backup/)
   })
+
+  it('refuses some other list of items, or a broken record, before anything is deleted', async () => {
+    const s = await setup()
+    await family(s)
+    const before = (await s.db.dbGetAll()).length
+    const good = { id: 'a', title: 'x', date: '2001-01-01T00:00:00.000Z' }
+    for (const file of [
+      [],
+      [{ item: 'Milk' }, { item: 'Eggs' }],
+      [good, null],
+      { milestones: [good, { ...good, id: 'b', date: 'soon' }] },
+      { milestones: [good], chapters: [{ id: 'c' }] },
+    ]) {
+      await expect((async () => s.backup.restoreBackup(s.backup.readBackup(file)))()).rejects.toThrow(/not a lifeGLANCE backup/)
+    }
+    expect((await s.db.dbGetAll()).length).toBe(before)
+  })
 })
 
 describe('restoring while an older device is active', () => {

@@ -154,12 +154,26 @@ export async function buildBackup({ lifeIds = null } = {}) {
   }
 }
 
+// Restore deletes before it writes, so a record the stores would reject has to
+// be caught while reading the file, when nothing has been touched yet.
+const isRecord = (r, dateField) => !!r?.id && !Number.isNaN(Date.parse(r[dateField]))
+function assertRecords(milestones, chapters = []) {
+  if (!milestones.every(m => isRecord(m, 'date')) || !chapters.every(c => isRecord(c, 'start'))) {
+    throw new Error('This file is not a lifeGLANCE backup.')
+  }
+}
+
 /**
  * Read a parsed backup file into one shape, whatever its age. Throws on a file
  * that cannot be restored.
  */
 export function readBackup(parsed) {
-  if (Array.isArray(parsed)) return { milestones: parsed, photos: {}, chapters: [], lifeRecords: null, relationships: null, lifePhotos: {} }
+  if (Array.isArray(parsed)) {
+    // An empty list is some other file too: this format always held milestones.
+    if (parsed.length === 0) throw new Error('This file is not a lifeGLANCE backup.')
+    assertRecords(parsed)
+    return { milestones: parsed, photos: {}, chapters: [], lifeRecords: null, relationships: null, lifePhotos: {} }
+  }
   if (!parsed || typeof parsed !== 'object') throw new Error('This file is not a lifeGLANCE backup.')
   // Backups with an 'eras' key instead of 'chapters' are from a pre-rename dev
   // build and are not supported.
@@ -167,12 +181,14 @@ export function readBackup(parsed) {
     throw new Error('This backup was created before the Chapters rename and cannot be imported. Please regenerate the backup from the app.')
   }
   if (!Array.isArray(parsed.milestones)) throw new Error('This file is not a lifeGLANCE backup.')
+  const chapters = Array.isArray(parsed.chapters) ? parsed.chapters : []
+  assertRecords(parsed.milestones, chapters)
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
   return {
     shared: parsed.scope === 'shared',
     milestones: parsed.milestones,
     photos: obj(parsed.photos),
-    chapters: Array.isArray(parsed.chapters) ? parsed.chapters : [],
+    chapters,
     categories: Array.isArray(parsed.categories) && parsed.categories.length > 0 ? parsed.categories : null,
     categoriesUpdatedAt: parsed.categoriesUpdatedAt || '',
     birthday: typeof parsed.birthday === 'string' && parsed.birthday ? parsed.birthday : null,
