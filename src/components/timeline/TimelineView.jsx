@@ -66,9 +66,8 @@ import { appendActivityEntry } from '../../lib/intentsActivityLog.js'
 import ActivityLogModal from '../dayglance/ActivityLogModal.jsx'
 import { EVENTS } from '@glance-apps/intents'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import {
-  SHORT_QUERY, NARROW_QUERY, SMALL_TEXT_QUERY, BIG_TEXT_QUERY, textSizeFor,
-} from '../../utils/viewport'
+import { useWindowHeight } from '../../hooks/useWindowHeight'
+import { SHORT_QUERY, NARROW_QUERY, textSizeFor } from '../../utils/viewport'
 
 const ZOOM_RANK = { decades: 5, '30yr': 4, years: 3, months: 2, weeks: 1, custom: 3.5 }
 
@@ -156,9 +155,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   const compactStats = useMediaQuery('(max-width: 768px), (max-height: 600px)')
   const ultraCompact = useMediaQuery(SHORT_QUERY)
   const narrow       = useMediaQuery(NARROW_QUERY)
-  const smallText    = useMediaQuery(SMALL_TEXT_QUERY)
-  const bigText      = useMediaQuery(BIG_TEXT_QUERY)
-  const textSize     = textSizeFor(textSizeChoice, { short: ultraCompact, small: smallText, big: bigText })
+  const textSize     = textSizeFor(textSizeChoice, useWindowHeight())
   const [idleAutoStart, setIdleAutoStart] = useState(
     () => localStorage.getItem('lifeglance-idle-autostart') !== 'off'
   )

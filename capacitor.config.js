@@ -22,6 +22,12 @@ export const plugins = {
   CapacitorHttp: {
     enabled: true,
   },
+  // iOS only (see includePlugins below). The plugin is here to stop WebKit
+  // panning the page for the keyboard. The app itself makes the web view
+  // shorter, in ios/App/App/MainViewController.swift, so not the plugin too.
+  Keyboard: {
+    resize: 'none',
+  },
 }
 
 // Play Billing only works on the Play-signed release build, whose WebView is
@@ -32,4 +38,7 @@ export const plugins = {
 // --webview-debug build.
 export const android = {
   webContentsDebuggingEnabled: process.env.CAP_WEBVIEW_DEBUG === '1',
+  // Named, so the keyboard plugin is not built into the Android app: it has
+  // nothing to do there and would put its own listener on the window's insets.
+  includePlugins: ['@capacitor/filesystem', '@capacitor/share'],
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { NARROW_QUERY, SHORT_QUERY, TURN_DEVICE_QUERY, textSizeFor } from './viewport'
+import { NARROW_QUERY, SHORT_QUERY, TURN_DEVICE_QUERY, settledSize, textSizeFor } from './viewport'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -24,17 +24,51 @@ describe('the queries written out twice', () => {
 })
 
 describe('textSizeFor', () => {
-  const tall = { short: false, small: false, big: true }
-  const mid = { short: false, small: false, big: false }
-  const short = { short: true, small: false, big: false }
   it('follows the window until the user picks', () => {
-    expect(textSizeFor(null, tall)).toBe('big')
-    expect(textSizeFor(null, mid)).toBe('normal')
-    expect(textSizeFor(null, { short: true, small: true, big: false })).toBe('small')
+    expect([368, 430, 678, 890].map(h => textSizeFor(null, h))).toEqual(['small', 'normal', 'normal', 'big'])
   })
   it('keeps a pick, but draws no large text on a short window', () => {
-    expect(textSizeFor('small', tall)).toBe('small')
-    expect(textSizeFor('bigger', short)).toBe('normal')
-    expect(textSizeFor('bigger', tall)).toBe('bigger')
+    expect(textSizeFor('small', 890)).toBe('small')
+    expect(textSizeFor('bigger', 430)).toBe('normal')
+    expect(textSizeFor('bigger', 890)).toBe('bigger')
+  })
+})
+
+describe('settledSize', () => {
+  const open = { w: 951, h: 669 }
+  it('leaves out a keyboard', () => {
+    expect(settledSize(open, { w: 951, h: 340 }, true)).toBe(open)
+  })
+  it('takes a fold, a shorter window with no field in use, and the keyboard going away', () => {
+    expect(settledSize(open, { w: 678, h: 220 }, true).w).toBe(678)
+    expect(settledSize(open, { w: 951, h: 340 }, false).h).toBe(340)
+    expect(settledSize({ w: 678, h: 220 }, { w: 678, h: 466 }, true).h).toBe(466)
+  })
+})
+
+describe('the keyboard on iOS', () => {
+  it('is fitted by the app, not by the plugin, which stays out of the Android build', () => {
+    const config = read('../../capacitor.config.js')
+    expect(config).toMatch(/Keyboard:\s*{\s*resize: 'none'/)
+    expect(read('../../ios/App/App/MainViewController.swift')).toContain('KeyboardProbe')
+    const android = config.match(/includePlugins: \[([^\]]*)\]/)[1]
+    const { dependencies } = JSON.parse(read('../../package.json'))
+    // Named by hand, so a plugin added later must be put in one list or the other.
+    const plugins = Object.keys(dependencies).filter(d => /^@capacitor\/(?!core$|ios$|android$)/.test(d))
+    expect(plugins.filter(p => !android.includes(p))).toEqual(['@capacitor/keyboard'])
+  })
+})
+
+describe('orientation on iOS', () => {
+  const plist = read('../../ios/App/App/Info.plist')
+  const list = (key) => plist.split(`<key>${key}</key>`)[1].split('</array>')[0].match(/UIInterfaceOrientation\w+/g)
+  it('is landscape on every iPhone and iPad', () => {
+    for (const key of ['UISupportedInterfaceOrientations', 'UISupportedInterfaceOrientations~ipad']) {
+      expect(list(key)).toEqual(['UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'])
+    }
+  })
+  it('lets an unfolded iPhone Duo fill its screen upright, and leaves iPads as they were', () => {
+    expect(plist).not.toContain('<key>UIRequiresFullScreen</key>')
+    expect(plist).toMatch(/<key>UIRequiresFullScreen~ipad<\/key>\s*<true\/>/)
   })
 })

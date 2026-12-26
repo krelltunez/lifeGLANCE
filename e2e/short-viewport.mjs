@@ -22,6 +22,18 @@ const SCREENS = {
   phoneLandscape:    [852, 393],
 }
 
+// Windows with a camera strip or a notch: [width, height, insets]. The iPhone
+// app is landscape only; folded, the Duo's strip changes side with the turn.
+const INSET_SCREENS = {
+  duoStripLeft:  [678, 466, { left: 84, bottom: 34 }],
+  duoStripRight: [678, 466, { right: 84, bottom: 34 }],
+  duoOpen:       [951, 669, { bottom: 34 }],
+  duoUpright:    [669, 951, { top: 82, bottom: 34 }],
+  duoSplit:      [469, 669, { top: 82, bottom: 34 }],
+  phoneNotch:    [852, 393, { left: 59, right: 59, bottom: 21 }],
+  phoneSmall:    [667, 375, {}],
+}
+
 const vite = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await vite.listen()
 const base = `http://127.0.0.1:${vite.httpServer.address().port}/`
@@ -29,7 +41,7 @@ const local = '/opt/pw-browsers/chromium'
 const executablePath = process.env.CHROMIUM_PATH || (existsSync(local) ? local : undefined)
 const browser = await chromium.launch({ executablePath })
 
-async function openApp([width, height], { lang = 'en', empty = false } = {}) {
+async function openApp([width, height, insets], { lang = 'en', empty = false } = {}) {
   const ctx = await browser.newContext({
     viewport: { width, height }, hasTouch: true, colorScheme: 'dark', serviceWorkers: 'block', locale: 'en-US',
   })
@@ -37,6 +49,9 @@ async function openApp([width, height], { lang = 'en', empty = false } = {}) {
   page.setDefaultTimeout(8000)
   // The typeface comes from Google Fonts; its fallback is as wide (0.6em).
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort())
+  // The class the iOS app sets on itself.
+  if (insets) await page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('ios')))
+  if (insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets })
   await page.goto(base)
   await page.waitForSelector('.onboarding, .timeline-view')
   await page.evaluate(async ({ demo, lang, empty }) => {
@@ -66,10 +81,17 @@ async function openApp([width, height], { lang = 'en', empty = false } = {}) {
   return page
 }
 
-// Every control that is off the window and that no scrolling brings back, and
+// Every control that is off the window or under a camera strip, and that no scrolling brings back, and
 // every sheet that scrolls sideways.
 const offScreen = (page) => page.evaluate(() => {
   const root = document.querySelector('.sheet, .search-palette') ?? document
+  const strip = (side) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.cssText = `position:fixed;width:env(safe-area-inset-${side},0px)`
+    const { width } = probe.getBoundingClientRect()
+    probe.remove()
+    return width
+  }
   const bad = []
   for (const el of root.querySelectorAll('button, input, select, textarea, a')) {
     const r = el.getBoundingClientRect()
@@ -78,8 +100,8 @@ const offScreen = (page) => page.evaluate(() => {
     for (let p = el.parentElement; p; p = p.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) scrolls = true
     }
-    const outX = r.left < -1 || r.right > innerWidth + 1
-    const outY = !scrolls && (r.top < -1 || r.bottom > innerHeight + 1)
+    const outX = r.left < strip('left') - 1 || r.right > innerWidth - strip('right') + 1
+    const outY = !scrolls && (r.top < strip('top') - 1 || r.bottom > innerHeight + 1)
     if (outX || outY) bad.push(`${el.className || el.tagName} "${(el.textContent || '').trim().slice(0, 24)}"`)
   }
   const sheet = document.querySelector('.sheet')
@@ -134,23 +156,29 @@ const SURFACES = {
   milestone:     p => p.click('.add-milestone-btn'),
 }
 
-for (const [name, size] of Object.entries(SCREENS)) {
+for (const [name, size] of Object.entries({ ...SCREENS, ...INSET_SCREENS })) {
   for (const lang of ['en', 'de']) {
-    test(`${name} ${size.join('x')} ${lang}: the timeline`, async () => {
+    test(`${name} ${size[0]}x${size[1]} ${lang}: the timeline`, async () => {
       const page = await openApp(size, { lang })
       expect('it asks for a turn', !(await page.locator('.portrait-overlay').count()))
       expectNone('off the screen:', await offScreen(page))
       expectNone('overlapping:', await overlaps(page))
-      const share = await page.evaluate(() => document.querySelector('.timeline-body').clientHeight / innerHeight)
+      if (size[0] >= 650) expect('the wordmark is gone', await page.locator('.header-left .logo').isVisible())
+      const { top = 0, bottom = 0 } = size[2] ?? {}
+      const share = await page.evaluate(room => document.querySelector('.timeline-body').clientHeight / room, size[1] - top - bottom)
       expect(`the timeline has only ${Math.round(share * 100)}% of the height`, share > 0.55)
     })
   }
 }
 
-for (const name of ['communicator', 'communicatorSmall', 'duoShortest', 'duoOuter']) {
+const SHEET_SCREENS = {
+  ...INSET_SCREENS,
+  ...Object.fromEntries(['communicator', 'communicatorSmall', 'duoShortest', 'duoOuter'].map(n => [n, SCREENS[n]])),
+}
+for (const [name, size] of Object.entries(SHEET_SCREENS)) {
   for (const lang of ['en', 'de']) {
     test(`${name} ${lang}: menus and sheets`, async () => {
-      const page = await openApp(SCREENS[name], { lang })
+      const page = await openApp(size, { lang })
       for (const [surface, open] of Object.entries(SURFACES)) {
         await open(page)
         await page.waitForTimeout(300)
@@ -158,7 +186,7 @@ for (const name of ['communicator', 'communicatorSmall', 'duoShortest', 'duoOute
         if (await page.locator('.sheet').count()) {
           // From the end of the form, closing is still one tap away.
           await page.evaluate(() => { const s = document.querySelector('.sheet'); s.scrollTop = s.scrollHeight })
-          if (SCREENS[name][1] <= 500) {
+          if (size[1] <= 500) {
             const top = await page.evaluate(() => document.querySelector('.sheet-close').getBoundingClientRect().top)
             expect(`${surface}: the close button scrolled away`, top >= 0)
           }
@@ -174,7 +202,7 @@ for (const name of ['communicator', 'communicatorSmall', 'duoShortest', 'duoOute
     })
   }
   test(`${name}: onboarding can be finished`, async () => {
-    const page = await openApp(SCREENS[name], { lang: 'de', empty: true })
+    const page = await openApp(size, { lang: 'de', empty: true })
     await page.locator('.onboarding .btn').click({ timeout: 10000 })
     for (const year of ['2019', '2031']) {
       await page.locator('.onboarding input[type=number]').waitFor({ timeout: 10000 })
@@ -237,6 +265,77 @@ test('a fold keeps the field being filled in on screen', async () => {
     })
     expect(`the field is out of view at ${size}`, seen)
   }
+})
+
+// The iOS keyboard shortens the web view (MainViewController.swift). What
+// is left on a folded Duo is some 168px, on a phone on its side 114px; the bottom
+// inset is under the keys.
+for (const [name, height] of [['phoneNotch', 114], ['duoStripLeft', 168], ['duoStripRight', 168], ['duoStripRight', 220], ['duoOpen', 340], ['duoUpright', 533]]) {
+  for (const lang of ['en', 'de']) {
+    test(`${name} ${lang}: a sheet can be filled in and saved above the keyboard (${height}px)`, async () => {
+      const [w, h, insets] = INSET_SCREENS[name]
+      const page = await openApp([w, h, { ...insets, bottom: 0 }], { lang })
+      const font = () => page.evaluate(() => document.documentElement.style.fontSize)
+      for (const button of ['.add-milestone-btn', '.add-chapter-btn']) {
+        await page.click(button)
+        const before = await font()
+        const fields = page.locator('.sheet input:not([type=checkbox]):not([type=file]):not([type=color]), .sheet textarea')
+        for (const field of [fields.first(), fields.last()]) {
+          await field.focus()
+          await page.setViewportSize({ width: w, height })
+          await page.waitForTimeout(300)
+          const seen = await page.evaluate(() => {
+            const whole = (el) => {
+              const r = el.getBoundingClientRect()
+              return r.top >= 0 && r.bottom <= innerHeight + 1 &&
+                [r.top + 3, r.bottom - 3].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)))
+            }
+            return { field: whole(document.activeElement), buttons: [...document.querySelectorAll('.sheet-actions button')].map(whole) }
+          })
+          expect(`${button}: the field is covered`, seen.field)
+          // On an ordinary phone there is no room for both: the field wins.
+          if (height > 150) expect(`${button}: a button is out of view`, seen.buttons.length >= 2 && seen.buttons.every(Boolean))
+          expect(`${button}: the text changed size`, await font() === before)
+          await page.setViewportSize({ width: w, height: h })
+          await page.waitForTimeout(150)
+        }
+        await page.locator('.sheet-close').click()
+      }
+    })
+  }
+}
+
+test('folding an iPhone Duo held upright turns the page and keeps the form', async () => {
+  const page = await openApp(INSET_SCREENS.duoUpright)
+  expect('it asks for a turn', !(await page.locator('.portrait-overlay').count()))
+  await page.click('.add-milestone-btn')
+  const title = page.locator('.sheet input').first()
+  await title.fill('Half a tit')
+  const cdp = await page.context().newCDPSession(page)
+  for (const [width, height, insets] of [INSET_SCREENS.duoStripLeft, INSET_SCREENS.duoUpright, INSET_SCREENS.duoStripRight]) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(300)
+    expect(`the title was lost at ${width}`, await title.inputValue() === 'Half a tit')
+    expect(`it asks for a turn at ${width}`, !(await page.locator('.portrait-overlay').count()))
+    expectNone(`off the screen at ${width}:`, await offScreen(page))
+  }
+})
+
+test('a form that opens with the keyboard shows its first field once things settle', async () => {
+  const page = await openApp(INSET_SCREENS.phoneNotch)
+  await page.click('.add-milestone-btn')
+  await page.setViewportSize({ width: 852, height: 114 })
+  await page.waitForTimeout(100)
+  // As on an iPhone: the form is back at its first row after the resize.
+  await page.evaluate(() => { document.querySelector('.sheet').scrollTop = 0 })
+  const seen = () => page.evaluate(() => {
+    const r = document.activeElement.getBoundingClientRect()
+    return document.activeElement.tagName === 'INPUT' && r.top >= 0 && r.bottom <= innerHeight
+  })
+  expect('the field was in view to begin with, so this shows nothing', !(await seen()))
+  await page.waitForTimeout(600)
+  expect('the field is out of view', await seen())
 })
 
 test('the text size follows the window until one is picked, and a pick survives a fold', async () => {
