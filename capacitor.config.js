@@ -22,6 +22,13 @@ export const plugins = {
   CapacitorHttp: {
     enabled: true,
   },
+  // iOS only (see includePlugins below). The web view itself gets shorter when
+  // the keyboard comes up, as Android's does, so a sheet's buttons stay above
+  // the keys: iOS otherwise lays the keyboard over the page, and nothing in it
+  // that is fixed to the bottom can be reached. Same setting as thingGLANCE.
+  Keyboard: {
+    resize: 'native',
+  },
 }
 
 // Play Billing only works on the Play-signed release build, whose WebView is
@@ -32,4 +39,7 @@ export const plugins = {
 // --webview-debug build.
 export const android = {
   webContentsDebuggingEnabled: process.env.CAP_WEBVIEW_DEBUG === '1',
+  // Named, so the keyboard plugin is not built into the Android app: it has
+  // nothing to do there and would put its own listener on the window's insets.
+  includePlugins: ['@capacitor/filesystem', '@capacitor/share'],
 }

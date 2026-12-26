@@ -7,6 +7,7 @@ import 'virtual:app-fonts'
 import i18n, { ready as i18nReady } from './i18n'
 import { applyTheme, getTheme } from './utils/theme'
 import { hydrateSecureConfig, installSecureConfigShim } from './sync/secureConfigShim'
+import { keepKeyboardBar } from './native/keyboard'
 import { installDesktopShell, syncDesktopMenuLabels } from './native/desktop'
 
 // On native shells, route credential-bearing localStorage keys through the
@@ -25,6 +26,7 @@ applyTheme(getTheme())
 // for the window's own chrome, and the wake signal. A no-op anywhere else.
 installDesktopShell()
 syncDesktopMenuLabels(i18n)
+keepKeyboardBar()
 
 function mount() {
   ReactDOM.createRoot(document.getElementById('root')).render(
