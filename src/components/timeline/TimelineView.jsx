@@ -65,6 +65,10 @@ import { lifeName, lifeColor } from '../lives/lifeLabels'
 import { appendActivityEntry } from '../../lib/intentsActivityLog.js'
 import ActivityLogModal from '../dayglance/ActivityLogModal.jsx'
 import { EVENTS } from '@glance-apps/intents'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import {
+  SHORT_QUERY, NARROW_QUERY, SMALL_TEXT_QUERY, BIG_TEXT_QUERY, textSizeFor,
+} from '../../utils/viewport'
 
 const ZOOM_RANK = { decades: 5, '30yr': 4, years: 3, months: 2, weeks: 1, custom: 3.5 }
 
@@ -126,14 +130,11 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   const consumeNextTargetRef = useRef(null)
   const [editTarget,    setEditTarget]    = useState(null)
   const [detail,        setDetail]        = useState(null)
-  const [textSize,      setTextSize]      = useState(() => {
+  // The user's own pick, or null while they have not made one: then the size
+  // follows the window (utils/viewport.js), across a fold too.
+  const [textSizeChoice, setTextSizeChoice] = useState(() => {
     const stored = localStorage.getItem('lifeglance-text-size')
-    if (stored) return stored
-    // First-visit default: estimate available SVG height (total minus fixed chrome)
-    const hEst = window.innerHeight - 141
-    if (hEst < 240) return 'small'
-    if (hEst < 640) return 'normal'
-    return 'big'
+    return stored in TEXT_SIZES ? stored : null
   })
   const [customYears,   setCustomYears]   = useState(15)
   const [pastIdx,       setPastIdx]       = useState(0)
@@ -148,20 +149,16 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   const [recurFilter,   setRecurFilter]   = useState('next')
   const [categories,    setCategories]    = useState(loadCategories)
   const [panMs,         setPanMs]         = useState(0)
-  const [compactHeader, setCompactHeader] = useState(
-    () => window.matchMedia('(max-width: 1080px)').matches
-  )
+  const compactHeader = useMediaQuery('(max-width: 1080px)')
   const [zoomOpen,      setZoomOpen]      = useState(false)
-  const [compactFilter, setCompactFilter] = useState(
-    () => window.matchMedia('(max-width: 1200px)').matches
-  )
+  const compactFilter = useMediaQuery('(max-width: 1200px)')
   const [filterOpen,    setFilterOpen]    = useState(false)
-  const [compactStats,  setCompactStats]  = useState(
-    () => window.matchMedia('(max-width: 768px), (max-height: 600px)').matches
-  )
-  const [ultraCompact,  setUltraCompact]  = useState(
-    () => window.matchMedia('(max-height: 500px)').matches
-  )
+  const compactStats = useMediaQuery('(max-width: 768px), (max-height: 600px)')
+  const ultraCompact = useMediaQuery(SHORT_QUERY)
+  const narrow       = useMediaQuery(NARROW_QUERY)
+  const smallText    = useMediaQuery(SMALL_TEXT_QUERY)
+  const bigText      = useMediaQuery(BIG_TEXT_QUERY)
+  const textSize     = textSizeFor(textSizeChoice, { short: ultraCompact, small: smallText, big: bigText })
   const [idleAutoStart, setIdleAutoStart] = useState(
     () => localStorage.getItem('lifeglance-idle-autostart') !== 'off'
   )
@@ -356,15 +353,11 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   // Apply font size globally
   useEffect(() => {
     document.documentElement.style.fontSize = TEXT_SIZES[textSize]
-    localStorage.setItem('lifeglance-text-size', textSize)
   }, [textSize])
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1080px)')
-    const handler = (e) => setCompactHeader(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
+  function chooseTextSize(size) {
+    setTextSizeChoice(size)
+    localStorage.setItem('lifeglance-text-size', size)
+  }
 
   useEffect(() => {
     if (!zoomOpen) return
@@ -374,32 +367,11 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   }, [zoomOpen])
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1200px)')
-    const handler = (e) => setCompactFilter(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
-
-  useEffect(() => {
     if (!filterOpen) return
     const close = () => setFilterOpen(false)
     document.addEventListener('click', close)
     return () => document.removeEventListener('click', close)
   }, [filterOpen])
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 768px), (max-height: 600px)')
-    const handler = (e) => setCompactStats(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-height: 500px)')
-    const handler = (e) => setUltraCompact(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
 
   // ── dayGLANCE intents integration (Phase 5) ───────────────────────────────────
 
@@ -504,14 +476,6 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     onActivityEntry:  appendActivityEntry,
     intervalMin:      intentsConfig?.pollIntervalMin ?? 2,
   })
-
-  // Restrict text size: big/bigger cards overflow the axis on short screens.
-  useEffect(() => {
-    if (ultraCompact && (textSize === 'big' || textSize === 'bigger')) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- short screens cannot fit big text: correct the stored setting
-      setTextSize('normal')
-    }
-  }, [ultraCompact, textSize])
 
   // ── Zoom ─────────────────────────────────────────────────────────────────────
   const handleZoom = useCallback((newZoom) => {
@@ -2293,6 +2257,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
             zoom={zoom}
             customHalfMs={customHalfMs}
             viewMode={viewMode}
+            remPx={parseInt(TEXT_SIZES[textSize], 10)}
             panMs={panMs}
             onPanMs={setPanMs}
             onMilestoneClick={(m, life) => setCompareDetail({ m, life })}
@@ -2389,10 +2354,10 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
         {!showCompare && (
           <>
             <button className="add-milestone-btn" onClick={() => setAddOpen(true)}>
-              {ultraCompact ? t('addMilestoneShort') : t('addMilestone')}
+              {ultraCompact || narrow ? t('addMilestoneShort') : t('addMilestone')}
             </button>
             <button className="add-chapter-btn" onClick={openChapterCreate}>
-              {ultraCompact ? t('addChapterShort') : t('addChapter')}
+              {ultraCompact || narrow ? t('addChapterShort') : t('addChapter')}
             </button>
           </>
         )}
@@ -2400,8 +2365,11 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
         {presentCategories.length > 0 && (
           compactFilter ? (
             <div className="filter-compact" onClick={e => e.stopPropagation()}>
-              <button className={`filter-chip ${filter.size === 0 ? 'active' : ''}`}
-                onClick={() => { setFilter(new Set()); setFilterOpen(false) }}>{t('filterAll')}</button>
+              {/* Narrow: "all" is the menu's first line, to save the bar's width. */}
+              {!narrow && (
+                <button className={`filter-chip ${filter.size === 0 ? 'active' : ''}`}
+                  onClick={() => { setFilter(new Set()); setFilterOpen(false) }}>{t('filterAll')}</button>
+              )}
               <div className="filter-dropdown-wrap">
                 <button
                   className={`filter-chip filter-dropdown-btn ${filter.size > 0 ? 'active' : ''}`}
@@ -2416,6 +2384,10 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
                 </button>
                 {filterOpen && (
                   <div className="filter-dropdown">
+                    {narrow && (
+                      <button className={`filter-dropdown-item ${filter.size === 0 ? 'active' : ''}`}
+                        onClick={() => { setFilter(new Set()); setFilterOpen(false) }}>{t('filterAll')}</button>
+                    )}
                     {presentCategories.map(cat => (
                       <button key={cat.id}
                         className={`filter-dropdown-item ${filter.has(cat.id) ? 'active' : ''}`}
@@ -2456,7 +2428,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
           </button>
         )}
         <button className="today-btn" onClick={handleJumpToToday}>
-          {t('jumpToToday')}
+          {narrow ? t('today') : t('jumpToToday')}
         </button>
       </div>
 
@@ -2676,7 +2648,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
       )}
       {settingsOpen && (
         <SettingsModal
-          textSize={textSize}       onTextSizeChange={setTextSize}
+          textSize={textSize}       onTextSizeChange={chooseTextSize}
           ultraCompact={ultraCompact}
           categories={categories}   onCategoriesChange={handleCategoriesChange}
           clustering={clustering}   onClusteringChange={v => {

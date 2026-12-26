@@ -1,7 +1,10 @@
 package com.lifeglance.app;
 
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.Display;
 
 import org.json.JSONObject;
 
@@ -37,10 +40,32 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MediaPickerPlugin.class);
         registerPlugin(SecureStorePlugin.class);
         registerPlugin(DirectAccessPlugin.class);
+        orientForScreen();
         super.onCreate(savedInstanceState);
         handleWidgetIntent(getIntent());
         handleShareIntent(getIntent());
         enableImmersiveMode();
+    }
+
+    // Folding or unfolding swaps the screen under a running activity (the
+    // manifest handles every such change without a restart), so ask again.
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        orientForScreen();
+    }
+
+    // The manifest holds the app to landscape, which is right for a phone and
+    // wrong for a near-square screen: a Clicks Communicator would open turned
+    // away from its own keyboard. There the app follows the device instead.
+    // The physical mode, not the window: a window held to landscape on such a
+    // screen is letterboxed, and would report the shape it was forced into.
+    private void orientForScreen() {
+        Display.Mode mode = getWindowManager().getDefaultDisplay().getMode();
+        int want = ScreenShape.isNearSquare(mode.getPhysicalWidth(), mode.getPhysicalHeight())
+                ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        if (getRequestedOrientation() != want) setRequestedOrientation(want);
     }
 
     @Override

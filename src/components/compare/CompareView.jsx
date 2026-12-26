@@ -23,7 +23,7 @@ const truncate = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
 export default function CompareView({
   lives, selectedIds, onToggleLife, milestones, chapters, categoryFilter, birthDateOf,
-  zoom, customHalfMs = 0, viewMode = 'all', panMs, onPanMs, onMilestoneClick, onChapterClick, onClose,
+  zoom, customHalfMs = 0, viewMode = 'all', remPx, panMs, onPanMs, onMilestoneClick, onChapterClick, onClose,
 }) {
   const { t, i18n } = useTranslation('lives')
   const { t: tt } = useTranslation('timeline')
@@ -47,7 +47,7 @@ export default function CompareView({
   const today = new Date()
   const { startMs, endMs } = getTimeRangeForView(zoom, today.getTime() + panMs, viewMode, customHalfMs)
   const axis = makeCompareAxis({ startMs, endMs, width: plotW })
-  const ticks = getTickMarks(zoom, startMs, endMs, plotW, i18n.language)
+  const ticks = getTickMarks(zoom, startMs, endMs, plotW, i18n.language, remPx)
   const msPerPx = (endMs - startMs) / plotW
 
   const rows = useMemo(

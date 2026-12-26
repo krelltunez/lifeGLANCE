@@ -48,6 +48,29 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+  # Runs on every push and PR: the app in Chromium at the window shapes of a
+  # Clicks Communicator, foldables and phones, measured (e2e/short-viewport.mjs).
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Measure the layout
+        run: npm run test:layout
+
   # Runs on every push and PR to verify the image builds and passes the
   # WebDAV round-trip test before anything reaches GHCR.
   test:

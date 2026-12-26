@@ -2,7 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- MainActivity's sensorLandscape implies a REQUIRED landscape screen, which
          Play counts as a device restriction. Landscape is how the app is laid out,
-         not a hardware need, so declare it optional. -->
+         not a hardware need, so declare it optional. MainActivity lifts the lock
+         on a near-square screen (ScreenShape). configChanges must keep
+         smallestScreenSize, screenLayout, screenSize and density: a fold changes
+         all four, and any one left out restarts the activity and reloads the page. -->
     <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
     <application
         android:allowBackup="true"

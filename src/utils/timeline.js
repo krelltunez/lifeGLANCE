@@ -129,9 +129,41 @@ function autoStyle(startMs, endMs) {
   return 'weeks'
 }
 
+// How many labelled ticks to step over, by the calendar unit `ord` counts: the
+// steps divide the next unit up, so the years and the Januaries stay labelled.
+const LABEL_STEPS = {
+  decades: [1, 2, 4],            // half decades
+  years:   [1, 2, 5, 10],
+  months:  [1, 2, 3, 6, 12],
+  weeks:   [1, 2, 3, 6, 12],     // months
+}
+
+// Blank the labels that would run into each other on a narrow timeline. What
+// is kept is decided by the calendar (even years, every third month), not by
+// the position on screen, so labels do not come and go while panning.
+function thinTickLabels(ticks, style, remPx) {
+  const labelled = ticks.filter(t => t.label)
+  if (labelled.length < 2) return ticks
+  // Courier Prime is monospace, 0.6em a character; a CJK one is a full em.
+  const widthOf = t => [...t.label].reduce((n, c) => n + (c > '\u2e80' ? 1 : 0.6), 0)
+    * remPx * (t.major ? 0.69 : 0.56)
+  const widest = list => Math.max(0, ...list.map(widthOf))
+  const major = widest(labelled.filter(t => t.major))
+  const minor = widest(labelled.filter(t => !t.major))
+  const first = labelled[0], last = labelled[labelled.length - 1]
+  // 0.92: the shortest month against the average one.
+  const pxPerOrd = 0.92 * (last.x - first.x) / (last.ord - first.ord)
+  const steps = LABEL_STEPS[style]
+  const step = steps.find(s => pxPerOrd * s >= Math.max(minor, (major + minor) / 2, minor ? 0 : major) + 3)
+    ?? steps[steps.length - 1]
+  if (step === 1) return ticks
+  return ticks.map(t => (t.label && t.ord % step !== 0 ? { ...t, label: '' } : t))
+}
+
 // Generate tick marks for the current view. `locale` (BCP-47) localizes the
-// short month labels; callers pass the app's selected language.
-export function getTickMarks(zoom, startMs, endMs, width, locale) {
+// short month labels; callers pass the app's selected language. With `remPx`
+// (the root font size) labels that would touch are left out.
+export function getTickMarks(zoom, startMs, endMs, width, locale, remPx) {
   // Guard against a malformed tag reaching toLocaleString below (would throw).
   const loc = safeLocale(locale)
   // 'custom' auto-selects its visual style; '30yr' uses the same style as 'decades'
@@ -149,13 +181,13 @@ export function getTickMarks(zoom, startMs, endMs, width, locale) {
       const x = dateToX(new Date(y, 0, 1).getTime(), startMs, endMs, width)
       if (x < -2 || x > width + 2) continue
       const major = y % 10 === 0
-      ticks.push({ x, label: major ? String(y) : (y % 5 === 0 ? String(y) : ''), major })
+      ticks.push({ x, label: major ? String(y) : (y % 5 === 0 ? String(y) : ''), major, ord: y / 5 })
     }
   } else if (style === 'years') {
     for (let y = startDate.getFullYear(); y <= endDate.getFullYear(); y++) {
       const x = dateToX(new Date(y, 0, 1).getTime(), startMs, endMs, width)
       if (x < -2 || x > width + 2) continue
-      ticks.push({ x, label: String(y), major: true })
+      ticks.push({ x, label: String(y), major: true, ord: y })
     }
   } else if (style === 'months') {
     let d = new Date(startDate.getFullYear(), startDate.getMonth(), 1)
@@ -166,7 +198,7 @@ export function getTickMarks(zoom, startMs, endMs, width, locale) {
         const label = major
           ? String(d.getFullYear())
           : d.toLocaleString(loc, { month: 'short' })
-        ticks.push({ x, label, major })
+        ticks.push({ x, label, major, ord: d.getFullYear() * 12 + d.getMonth() })
       }
       d = new Date(d.getFullYear(), d.getMonth() + 1, 1)
     }
@@ -180,13 +212,13 @@ export function getTickMarks(zoom, startMs, endMs, width, locale) {
         const label = isFirst
           ? d.toLocaleString(loc, { month: 'short', year: 'numeric' })
           : ''
-        ticks.push({ x, label, major: isFirst })
+        ticks.push({ x, label, major: isFirst, ord: d.getFullYear() * 12 + d.getMonth() })
       }
       d = new Date(d.getTime() + 7 * 24 * 3600 * 1000)
     }
   }
 
-  return ticks
+  return remPx ? thinTickLabels(ticks, style, remPx) : ticks
 }
 
 // Deterministic hash of an arbitrary string → 0..1 float
