@@ -322,6 +322,22 @@ test('folding an iPhone Duo held upright turns the page and keeps the form', asy
   }
 })
 
+test('a form that opens with the keyboard shows its first field once things settle', async () => {
+  const page = await openApp(INSET_SCREENS.phoneNotch)
+  await page.click('.add-milestone-btn')
+  await page.setViewportSize({ width: 852, height: 114 })
+  await page.waitForTimeout(100)
+  // As on an iPhone: the form is back at its first row after the resize.
+  await page.evaluate(() => { document.querySelector('.sheet').scrollTop = 0 })
+  const seen = () => page.evaluate(() => {
+    const r = document.activeElement.getBoundingClientRect()
+    return document.activeElement.tagName === 'INPUT' && r.top >= 0 && r.bottom <= innerHeight
+  })
+  expect('the field was in view to begin with, so this shows nothing', !(await seen()))
+  await page.waitForTimeout(600)
+  expect('the field is out of view', await seen())
+})
+
 test('the text size follows the window until one is picked, and a pick survives a fold', async () => {
   const page = await openApp(SCREENS.communicator)
   const px = () => page.evaluate(() => document.documentElement.style.fontSize)
