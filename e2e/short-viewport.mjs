@@ -28,6 +28,8 @@ const INSET_SCREENS = {
   duoStripLeft:  [678, 466, { left: 84, bottom: 34 }],
   duoStripRight: [678, 466, { right: 84, bottom: 34 }],
   duoOpen:       [951, 669, { bottom: 34 }],
+  duoUpright:    [669, 951, { top: 82, bottom: 34 }],
+  duoSplit:      [469, 669, { top: 82, bottom: 34 }],
   phoneNotch:    [852, 393, { left: 59, right: 59, bottom: 21 }],
   phoneSmall:    [667, 375, {}],
 }
@@ -47,6 +49,8 @@ async function openApp([width, height, insets], { lang = 'en', empty = false } =
   page.setDefaultTimeout(8000)
   // The typeface comes from Google Fonts; its fallback is as wide (0.6em).
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort())
+  // The class the iOS app sets on itself.
+  if (insets) await page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('ios')))
   if (insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets })
   await page.goto(base)
   await page.waitForSelector('.onboarding, .timeline-view')
@@ -97,7 +101,7 @@ const offScreen = (page) => page.evaluate(() => {
       if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) scrolls = true
     }
     const outX = r.left < strip('left') - 1 || r.right > innerWidth - strip('right') + 1
-    const outY = !scrolls && (r.top < -1 || r.bottom > innerHeight + 1)
+    const outY = !scrolls && (r.top < strip('top') - 1 || r.bottom > innerHeight + 1)
     if (outX || outY) bad.push(`${el.className || el.tagName} "${(el.textContent || '').trim().slice(0, 24)}"`)
   }
   const sheet = document.querySelector('.sheet')
@@ -160,7 +164,8 @@ for (const [name, size] of Object.entries({ ...SCREENS, ...INSET_SCREENS })) {
       expectNone('off the screen:', await offScreen(page))
       expectNone('overlapping:', await overlaps(page))
       if (size[0] >= 650) expect('the wordmark is gone', await page.locator('.header-left .logo').isVisible())
-      const share = await page.evaluate(() => document.querySelector('.timeline-body').clientHeight / innerHeight)
+      const { top = 0, bottom = 0 } = size[2] ?? {}
+      const share = await page.evaluate(room => document.querySelector('.timeline-body').clientHeight / room, size[1] - top - bottom)
       expect(`the timeline has only ${Math.round(share * 100)}% of the height`, share > 0.55)
     })
   }
@@ -264,7 +269,7 @@ test('a fold keeps the field being filled in on screen', async () => {
 
 // The iOS keyboard shortens the web view (Keyboard in capacitor.config.js). What
 // is left on a folded Duo is 220px; the bottom inset is under the keys.
-for (const [name, height] of [['duoStripLeft', 220], ['duoStripRight', 220], ['duoOpen', 340]]) {
+for (const [name, height] of [['duoStripLeft', 220], ['duoStripRight', 220], ['duoOpen', 340], ['duoUpright', 620]]) {
   for (const lang of ['en', 'de']) {
     test(`${name} ${lang}: a sheet can be filled in and saved above the keyboard`, async () => {
       const [w, h, insets] = INSET_SCREENS[name]
@@ -297,6 +302,23 @@ for (const [name, height] of [['duoStripLeft', 220], ['duoStripRight', 220], ['d
     })
   }
 }
+
+test('folding an iPhone Duo held upright turns the page and keeps the form', async () => {
+  const page = await openApp(INSET_SCREENS.duoUpright)
+  expect('it asks for a turn', !(await page.locator('.portrait-overlay').count()))
+  await page.click('.add-milestone-btn')
+  const title = page.locator('.sheet input').first()
+  await title.fill('Half a tit')
+  const cdp = await page.context().newCDPSession(page)
+  for (const [width, height, insets] of [INSET_SCREENS.duoStripLeft, INSET_SCREENS.duoUpright, INSET_SCREENS.duoStripRight]) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(300)
+    expect(`the title was lost at ${width}`, await title.inputValue() === 'Half a tit')
+    expect(`it asks for a turn at ${width}`, !(await page.locator('.portrait-overlay').count()))
+    expectNone(`off the screen at ${width}:`, await offScreen(page))
+  }
+})
 
 test('the text size follows the window until one is picked, and a pick survives a fold', async () => {
   const page = await openApp(SCREENS.communicator)

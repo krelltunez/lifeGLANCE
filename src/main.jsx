@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { Capacitor } from '@capacitor/core'
 import App from './App'
 import './index.css'
 // The desktop build's bundled typeface; empty in every other build (vite.config.js).
@@ -27,6 +28,8 @@ applyTheme(getTheme())
 installDesktopShell()
 syncDesktopMenuLabels(i18n)
 keepKeyboardBar()
+// For the insets only the iOS app has to clear (index.css).
+if (Capacitor.getPlatform() === 'ios') document.documentElement.classList.add('ios')
 
 function mount() {
   ReactDOM.createRoot(document.getElementById('root')).render(

@@ -17,7 +17,7 @@ export default function ReviewerBanner({ onExit }) {
       style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 10000,
         display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center',
-        gap: '0.35rem 0.9rem', padding: '0.4rem calc(1rem + var(--inset-right)) 0.4rem calc(1rem + var(--inset-left))',
+        gap: '0.35rem 0.9rem', padding: 'calc(0.4rem + var(--inset-top)) calc(1rem + var(--inset-right)) 0.4rem calc(1rem + var(--inset-left))',
         fontSize: '0.72rem', lineHeight: 1.3,
         background: 'rgba(var(--amber-rgb), 0.18)',
         color: 'var(--amber-bright)',

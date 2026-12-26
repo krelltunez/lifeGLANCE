@@ -57,3 +57,17 @@ describe('the keyboard on iOS', () => {
     expect(plugins.filter(p => !android.includes(p))).toEqual(['@capacitor/keyboard'])
   })
 })
+
+describe('orientation on iOS', () => {
+  const plist = read('../../ios/App/App/Info.plist')
+  const list = (key) => plist.split(`<key>${key}</key>`)[1].split('</array>')[0].match(/UIInterfaceOrientation\w+/g)
+  it('is landscape on every iPhone and iPad', () => {
+    for (const key of ['UISupportedInterfaceOrientations', 'UISupportedInterfaceOrientations~ipad']) {
+      expect(list(key)).toEqual(['UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'])
+    }
+  })
+  it('lets an unfolded iPhone Duo fill its screen upright, and leaves iPads as they were', () => {
+    expect(plist).not.toContain('<key>UIRequiresFullScreen</key>')
+    expect(plist).toMatch(/<key>UIRequiresFullScreen~ipad<\/key>\s*<true\/>/)
+  })
+})

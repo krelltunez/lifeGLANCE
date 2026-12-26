@@ -103,7 +103,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>UIRequiresFullScreen</key>
+	<!-- iPad only. On an iPhone Duo this key makes the unfolded screen keep the
+	     orientations above, so held upright the app was a strip between black
+	     bars. Without it the unfolded screen is filled either way up, while the
+	     folded one and every other iPhone still follow the list: landscape. -->
+	<key>UIRequiresFullScreen~ipad</key>
 	<true/>
 	<key>UIStatusBarHidden</key>
 	<true/>

@@ -77,6 +77,7 @@
      (84px, on the left or the right with the turn), a phone on its side. */
   --inset-left:  env(safe-area-inset-left, 0px);
   --inset-right: env(safe-area-inset-right, 0px);
+  --inset-top:   0px;   /* only on an iPhone Duo unfolded and upright, below */
 
   /* Typography */
   --font: 'Courier Prime', 'Courier New', monospace;
@@ -2484,11 +2485,6 @@ select.settings-select {
     padding: 0.4rem 1rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
     background: var(--bg-elevated);
   }
-  /* Over the buttons' own inline sizes, so the row stays one line. */
-  .sheet > .sheet-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
-  .sheet > .sheet-actions > span:empty { display: none; }
-  .sheet > .sheet-actions > .sheet-actions-right { margin-left: auto; }
-  .sheet > .sheet-actions .btn { padding: 0.4rem 0.6rem !important; font-size: 0.68rem !important; }
   .search-overlay { padding-top: 0.6rem; }
   .toast { bottom: 3.2rem; }
 }
@@ -3451,6 +3447,28 @@ html.desktop-darwin :is(.sheet-overlay, .search-overlay, .portrait-overlay) {
   .onboarding .onboarding-prompt { font-size: 0.95rem; line-height: 1.4; min-height: 2.8em; }
 }
 
+/* Between short and tall (an iPhone Duo unfolded, more so with its keyboard up)
+   only the row of buttons holds its place at the foot of a sheet. */
+@media (min-height: 501px) and (max-height: 700px) {
+  .sheet { scroll-padding-bottom: calc(2.8rem + var(--sheet-foot)); }
+  .sheet > .sheet-actions {
+    position: sticky;
+    bottom: calc(-1 * var(--sheet-foot));
+    z-index: 3;
+    margin: 0 calc(-1 * var(--sheet-pad)) calc(-1 * var(--sheet-foot));
+    padding: 0.6rem var(--sheet-pad) var(--sheet-foot);
+    background: var(--bg-elevated);
+  }
+}
+
+@media (max-height: 700px) {
+  /* Over the buttons' own inline sizes, so the row stays one line. */
+  .sheet > .sheet-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
+  .sheet > .sheet-actions > span:empty { display: none; }
+  .sheet > .sheet-actions > .sheet-actions-right { margin-left: auto; }
+  .sheet > .sheet-actions .btn { padding: 0.4rem 0.6rem !important; font-size: 0.68rem !important; }
+}
+
 /* ─── Side insets ──────────────────────────────────────────────────────────── */
 /* Nothing to read or press lies under a camera strip or a notch: taps there do
    not reach the page. The bars keep their background across the whole window. */
@@ -3458,15 +3476,22 @@ html.desktop-darwin :is(.sheet-overlay, .search-overlay, .portrait-overlay) {
   padding-left:  max(var(--bar-pad), calc(var(--inset-left) + 0.3rem));
   padding-right: max(var(--bar-pad), calc(var(--inset-right) + 0.3rem));
 }
+/* Unfolded and held upright the Duo's strip is along the top (82px), and it is
+   the one iOS window under 1000px wide with anything there: an iPad is wider,
+   and its bar is hidden. Borders, since the padding changes with the window. */
+@media (max-width: 1000px) {
+  html.ios { --inset-top: env(safe-area-inset-top, 0px); }
+}
+.timeline-header, .sheet-overlay, .search-overlay { border-top: var(--inset-top) solid transparent; }
 .timeline-body, .minimap-bar { margin-left: var(--inset-left); margin-right: var(--inset-right); }
 .sheet-overlay, .search-overlay, .portrait-overlay, .timeline-preview {
   padding-left: var(--inset-left);
   padding-right: var(--inset-right);
 }
 /* Its padding changes with the window; a border adds to whichever is in force. */
-.onboarding { border: 0 solid transparent; border-left-width: var(--inset-left); border-right-width: var(--inset-right); }
+.onboarding { border: 0 solid transparent; border-width: var(--inset-top) var(--inset-right) 0 var(--inset-left); }
 .onboarding-corner { right: calc(1.5rem + var(--inset-right)); }
-.idle-overlay { left: var(--inset-left); right: var(--inset-right); }
+.idle-overlay { top: var(--inset-top); left: var(--inset-left); right: var(--inset-right); }
 .toast { left: calc(50% + (var(--inset-left) - var(--inset-right)) / 2); }
 .update-notice { right: calc(1rem + var(--inset-right)); }
 
