@@ -22,12 +22,11 @@ export const plugins = {
   CapacitorHttp: {
     enabled: true,
   },
-  // iOS only (see includePlugins below). The web view itself gets shorter when
-  // the keyboard comes up, as Android's does, so a sheet's buttons stay above
-  // the keys: iOS otherwise lays the keyboard over the page, and nothing in it
-  // that is fixed to the bottom can be reached. Same setting as thingGLANCE.
+  // iOS only (see includePlugins below). The plugin is here to stop WebKit
+  // panning the page for the keyboard. The app itself makes the web view
+  // shorter, in ios/App/App/MainViewController.swift, so not the plugin too.
   Keyboard: {
-    resize: 'native',
+    resize: 'none',
   },
 }
 

@@ -267,10 +267,10 @@ test('a fold keeps the field being filled in on screen', async () => {
   }
 })
 
-// The iOS keyboard shortens the web view (Keyboard in capacitor.config.js). What
+// The iOS keyboard shortens the web view (MainViewController.swift). What
 // is left on a folded Duo is some 168px, on a phone on its side 114px; the bottom
 // inset is under the keys.
-for (const [name, height] of [['phoneNotch', 114], ['duoStripLeft', 168], ['duoStripRight', 168], ['duoStripRight', 220], ['duoOpen', 340], ['duoUpright', 620]]) {
+for (const [name, height] of [['phoneNotch', 114], ['duoStripLeft', 168], ['duoStripRight', 168], ['duoStripRight', 220], ['duoOpen', 340], ['duoUpright', 533]]) {
   for (const lang of ['en', 'de']) {
     test(`${name} ${lang}: a sheet can be filled in and saved above the keyboard (${height}px)`, async () => {
       const [w, h, insets] = INSET_SCREENS[name]

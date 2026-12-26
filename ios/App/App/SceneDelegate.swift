@@ -25,7 +25,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         for context in connectionOptions.urlContexts { LaunchTarget.handle(url: context.url) }
         for activity in connectionOptions.userActivities { LaunchTarget.handle(activity: activity) }
         // What shows around the keyboard's rounded corners while the web view
-        // is shortened to make room for it (Keyboard in capacitor.config.js).
+        // is shortened to make room for it (MainViewController).
         window?.backgroundColor = UIColor(named: "LaunchBackground")
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }

@@ -47,9 +47,10 @@ describe('settledSize', () => {
 })
 
 describe('the keyboard on iOS', () => {
-  it('shortens the web view, and its plugin stays out of the Android build', () => {
+  it('is fitted by the app, not by the plugin, which stays out of the Android build', () => {
     const config = read('../../capacitor.config.js')
-    expect(config).toMatch(/Keyboard:\s*{\s*resize: 'native'/)
+    expect(config).toMatch(/Keyboard:\s*{\s*resize: 'none'/)
+    expect(read('../../ios/App/App/MainViewController.swift')).toContain('KeyboardProbe')
     const android = config.match(/includePlugins: \[([^\]]*)\]/)[1]
     const { dependencies } = JSON.parse(read('../../package.json'))
     // Named by hand, so a plugin added later must be put in one list or the other.
