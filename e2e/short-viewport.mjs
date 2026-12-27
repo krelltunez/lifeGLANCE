@@ -357,6 +357,44 @@ test('the text size follows the window until one is picked, and a pick survives 
   expect('the pick was not kept', await px() === '30px')
 })
 
+test('restore from file asks first, and cancelling keeps everything', async () => {
+  const page = await openApp(SCREENS.duoShortest, { lang: 'de' })
+  const titles = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('lifeglance')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const req = open.result.transaction('milestones').objectStore('milestones').getAll()
+      req.onsuccess = () => { open.result.close(); resolve(req.result.map(m => m.title)) }
+    }
+  }))
+  const pick = async (items) => {
+    await page.locator('.header-right > .action-link').nth(1).click()
+    await page.locator('.settings-sheet input[accept=".json"]').last().setInputFiles({
+      name: 'todo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(items)),
+    })
+    await page.waitForSelector('.settings-sheet', { state: 'detached' })
+  }
+  const list = [{ id: 'a', title: 'Milk', date: '2026-01-01' }]
+  const before = (await titles()).length
+  await pick([{ item: 'Milk' }])
+  expect('it asked about a file that is no backup', !(await page.locator('.restore-confirm').count()))
+  await pick(list)
+  expect('the error lies over the buttons', await reachable(page, '.restore-confirm .btn-danger'))
+  const text = await page.locator('.restore-confirm').innerText()
+  expect(`the file and the counts are not all named: ${text}`, ['todo.json', `: ${before}`, ': 1'].every(s => text.includes(s)))
+  expectNone('off the screen:', await offScreen(page))
+  await page.locator('.restore-confirm .sheet-actions .btn').first().click()
+  expect('cancelling changed the timeline', (await titles()).length === before)
+  await pick(list)
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.restore-confirm', { state: 'detached' })
+  expect('Escape changed the timeline', (await titles()).length === before)
+  await pick(list)
+  await page.click('.restore-confirm .btn-danger')
+  await page.waitForSelector('.restore-confirm', { state: 'detached' })
+  expect('confirming did not restore the file', (await titles()).join() === 'Milk')
+})
+
 // A few pages at a time: each is a browser context of its own.
 const queue = Object.entries(tests).filter(([name]) => !process.argv[2] || name.includes(process.argv[2]))
 let failed = 0

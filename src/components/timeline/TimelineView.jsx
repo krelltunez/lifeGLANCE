@@ -8,6 +8,7 @@ import StatsPanel        from '../stats/StatsPanel'
 import AddMilestoneSheet from '../milestone/AddMilestoneSheet'
 import MilestoneDetail   from '../milestone/MilestoneDetail'
 import SettingsModal     from '../settings/SettingsModal'
+import RestoreConfirm from '../settings/RestoreConfirm'
 import HelpModal                from '../help/HelpModal'
 import KeyboardShortcutsModal  from '../help/KeyboardShortcutsModal'
 import SearchModal       from '../search/SearchModal'
@@ -23,7 +24,7 @@ import { expandAnnualDates } from '../../utils/recurrence'
 import { loadCategories } from '../../utils/colors'
 import { getMilestoneVisibility, precomputeEndpoints, filterChaptersByCategory } from '../../utils/visibility'
 import { addMilestone, updateMilestone, deleteMilestone, uid } from '../../data/milestones'
-import { buildBackup, readBackup, restoreBackup, SharedFileRestoreError } from '../../data/backup'
+import { buildBackup, readBackup, assertRestorable, restoreBackup, SharedFileRestoreError } from '../../data/backup'
 import { MultipleLivesBlockedError } from '../../sync/lifeGate'
 import * as undoHistory from '../../data/undoHistory'
 import { createChapter, updateChapter, deleteChapter } from '../../data/chapters'
@@ -209,6 +210,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   const lifeBirthday  = currentLifeId === ME_LIFE_ID ? birthday : (currentLife.birthDate || '')
   const lifeDeath     = currentLife.deathDate || ''
   const [livesSheet, setLivesSheet] = useState(null)   // null | 'list' | 'add' | 'restoreBlocked'
+  const [restoring, setRestoring] = useState(null)     // { fileName, backup } waiting for the restore confirmation
   const [importing, setImporting] = useState(null)     // a backup read for Import and merge
   const [shareOpen, setShareOpen] = useState(false)
   // Compare Lives (Phase 6a): read-only rows of several Lives. This device
@@ -844,7 +846,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     handleUndo, handleRedo, canUndo, canRedo,
     clustering, setClustering,
     exitDrillIn, openChapterCreate,
-    comparing: showCompare, setComparing, multiLife, compareDetail, setCompareDetail,
+    comparing: showCompare, setComparing, multiLife, compareDetail, setCompareDetail, restoring,
   }
 
   useEffect(() => {
@@ -858,7 +860,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
       }
       audio.init()   // unlock AudioContext on first keystroke (idempotent)
       const s = keyStateRef.current
-      const anyModal = s.addOpen || !!s.detail || !!s.compareDetail || s.settingsOpen || s.helpOpen || s.kbdOpen || s.searchOpen || s.chapterSheetOpen
+      const anyModal = s.addOpen || !!s.detail || !!s.compareDetail || s.settingsOpen || s.helpOpen || s.kbdOpen || s.searchOpen || s.chapterSheetOpen || !!s.restoring
       const anyDrillIn = !!s.drilledChapter
 
       switch (e.key) {
@@ -1019,6 +1021,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
           break
         }
         case 'Escape': {
+          if (s.restoring) break   // RestoreConfirm closes itself
           if (customInputRef.current && document.activeElement === customInputRef.current) {
             customInputRef.current.blur()
             if (!anyDrillIn) break
@@ -1768,11 +1771,33 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     }
   }
 
+  function showRestoreError(err) {
+    if (err instanceof MultipleLivesBlockedError) setLivesSheet('restoreBlocked')
+    else if (err instanceof SharedFileRestoreError) showToast(tl('restoreSharedFile'))
+    else {
+      console.error('Restore failed:', err)
+      showToast(err.message || 'Restore failed. The backup file may be invalid.')
+    }
+  }
+
+  // Reads the file and asks; handleRestoreConfirm does the restore.
   async function handleRestoreFile(e) {
     const file = e.target.files[0]
     if (!file) return
     try {
       const backup = readBackup(JSON.parse(await file.text()))
+      assertRestorable(backup)
+      setToast(null)   // an earlier file's error would lie over the buttons
+      setRestoring({ fileName: file.name, backup })
+    } catch (err) {
+      showRestoreError(err)
+    }
+    e.target.value = ''
+  }
+
+  async function handleRestoreConfirm() {
+    const { backup } = restoring
+    try {
       const restored = await restoreBackup(backup)
       if (backup.categories) setCategories(backup.categories)
       if (restored.birthday) {
@@ -1787,14 +1812,9 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
       setCanUndo(false)
       setCanRedo(false)
     } catch (err) {
-      if (err instanceof MultipleLivesBlockedError) setLivesSheet('restoreBlocked')
-      else if (err instanceof SharedFileRestoreError) showToast(tl('restoreSharedFile'))
-      else {
-        console.error('Restore failed:', err)
-        showToast(err.message || 'Restore failed. The backup file may be invalid.')
-      }
+      showRestoreError(err)
     }
-    e.target.value = ''
+    setRestoring(null)
   }
 
   // In drill-in mode: show only the drilled chapter's member milestones (hidden entirely,
@@ -1881,7 +1901,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   const anyModalOpen =
     addOpen || !!detail || settingsOpen || helpOpen || kbdOpen || searchOpen ||
     chapterSheetOpen || summaryOpen || onThisDayOpen || hiddenListOpen || activityLogOpen ||
-    cloudSyncOpen || autoBackupOpen || !!icsImport || !!mediaConfirm ||
+    cloudSyncOpen || autoBackupOpen || !!icsImport || !!mediaConfirm || !!restoring ||
     !!editChapter || !!drilledChapter || zoomOpen || filterOpen
 
   const idle = useIdleMode({
@@ -2545,6 +2565,15 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
           categories={categories}
           lives={lives}
           currentLifeId={currentLifeId}
+        />
+      )}
+      {restoring && (
+        <RestoreConfirm
+          fileName={restoring.fileName}
+          here={allMilestones.length}
+          inFile={restoring.backup.milestones.length}
+          onCancel={() => setRestoring(null)}
+          onConfirm={handleRestoreConfirm}
         />
       )}
       {importing && (

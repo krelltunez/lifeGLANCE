@@ -213,15 +213,20 @@ export function backupHasOtherLives(backup) {
   return backup.chapters.some(c => chapterLifeIds(c).some(id => id !== ME_LIFE_ID))
 }
 
+/** Throws if `backup` (from readBackup) may not replace this device's data. */
+export function assertRestorable(backup) {
+  if (backup.shared) throw new SharedFileRestoreError()
+  if (backupHasOtherLives(backup) && !canUseMultipleLives()) {
+    throw new MultipleLivesBlockedError(blockingWriters())
+  }
+}
+
 /**
  * Replace this device's data with `backup` (from readBackup). Returns the
  * restored milestones and chapters, and the birthday if the file set one.
  */
 export async function restoreBackup(backup) {
-  if (backup.shared) throw new SharedFileRestoreError()
-  if (backupHasOtherLives(backup) && !canUseMultipleLives()) {
-    throw new MultipleLivesBlockedError(blockingWriters())
-  }
+  assertRestorable(backup)
 
   // restoreMilestones clears the whole media store, Life photos included. A
   // file without Lives leaves them as they are, so keep their photos.
