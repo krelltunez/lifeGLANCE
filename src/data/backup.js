@@ -156,11 +156,14 @@ export async function buildBackup({ lifeIds = null } = {}) {
 
 // Restore deletes before it writes, so a record the stores would reject has to
 // be caught while reading the file, when nothing has been touched yet.
-const isRecord = (r, dateField) => !!r?.id && !Number.isNaN(Date.parse(r[dateField]))
-function assertRecords(milestones, chapters = []) {
-  if (!milestones.every(m => isRecord(m, 'date')) || !chapters.every(c => isRecord(c, 'start'))) {
-    throw new Error('This file is not a lifeGLANCE backup.')
-  }
+// The title is what tells a milestone from another app's dated list.
+const hasId = (r) => typeof r?.id === 'string' && r.id !== ''
+const isDated = (r, dateField) => hasId(r) && typeof r.title === 'string' && !Number.isNaN(Date.parse(r[dateField]))
+const isChapter = (c) => isDated(c, 'start') && (c.milestoneIds == null || Array.isArray(c.milestoneIds))
+function assertRecords({ milestones, chapters = [], lifeRecords, relationships }) {
+  const ok = milestones.every(m => isDated(m, 'date')) && chapters.every(isChapter) &&
+    (lifeRecords ?? []).every(hasId) && (relationships ?? []).every(hasId)
+  if (!ok) throw new Error('This file is not a lifeGLANCE backup.')
 }
 
 /**
@@ -171,7 +174,7 @@ export function readBackup(parsed) {
   if (Array.isArray(parsed)) {
     // An empty list is some other file too: this format always held milestones.
     if (parsed.length === 0) throw new Error('This file is not a lifeGLANCE backup.')
-    assertRecords(parsed)
+    assertRecords({ milestones: parsed })
     return { milestones: parsed, photos: {}, chapters: [], lifeRecords: null, relationships: null, lifePhotos: {} }
   }
   if (!parsed || typeof parsed !== 'object') throw new Error('This file is not a lifeGLANCE backup.')
@@ -182,7 +185,10 @@ export function readBackup(parsed) {
   }
   if (!Array.isArray(parsed.milestones)) throw new Error('This file is not a lifeGLANCE backup.')
   const chapters = Array.isArray(parsed.chapters) ? parsed.chapters : []
-  assertRecords(parsed.milestones, chapters)
+  // null = the file predates Lives: leave this device's Lives as they are.
+  const lifeRecords = Array.isArray(parsed.lifeRecords) ? parsed.lifeRecords : null
+  const relationships = Array.isArray(parsed.relationships) ? parsed.relationships : null
+  assertRecords({ milestones: parsed.milestones, chapters, lifeRecords, relationships })
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
   return {
     shared: parsed.scope === 'shared',
@@ -193,9 +199,8 @@ export function readBackup(parsed) {
     categoriesUpdatedAt: parsed.categoriesUpdatedAt || '',
     birthday: typeof parsed.birthday === 'string' && parsed.birthday ? parsed.birthday : null,
     birthdayUpdatedAt: parsed.birthdayUpdatedAt || '',
-    // null = the file predates Lives: leave this device's Lives as they are.
-    lifeRecords: Array.isArray(parsed.lifeRecords) ? parsed.lifeRecords : null,
-    relationships: Array.isArray(parsed.relationships) ? parsed.relationships : null,
+    lifeRecords,
+    relationships,
     lifePhotos: obj(parsed.lifePhotos),
   }
 }

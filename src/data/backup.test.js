@@ -154,8 +154,11 @@ describe('restoring a backup', () => {
 
   it('refuses some other list of items, or a broken record, before anything is deleted', async () => {
     const s = await setup()
-    await family(s)
-    const before = (await s.db.dbGetAll()).length
+    const f = await family(s)
+    const stored = async () => [await s.db.dbGetAll(), await s.db.dbGetAllChapters(), await s.db.dbGetAllLives(),
+      await s.db.dbGetAllRelationships(), await photoBytes(s.db, f.mine.id), await photoBytes(s.db, f.mom.id)]
+    const before = await stored()
+    const chapter = { id: 'c', title: 'c', start: '2001-01-01T00:00:00.000Z' }
     const good = { id: 'a', title: 'x', date: '2001-01-01T00:00:00.000Z' }
     for (const file of [
       [],
@@ -163,10 +166,26 @@ describe('restoring a backup', () => {
       [good, null],
       { milestones: [good, { ...good, id: 'b', date: 'soon' }] },
       { milestones: [good], chapters: [{ id: 'c' }] },
+      [{ id: 'a', date: '2026-01-01', item: 'Milk' }],     // another app's dated list
+      [{ ...good, id: 1 }],
+      [{ ...good, id: {} }],
+      { milestones: [good], chapters: [{ ...chapter, milestoneIds: 5 }] },
+      { milestones: [good], lifeRecords: [null] },
+      { milestones: [good], lifeRecords: [{ id: {}, name: 'Mom' }] },
+      { milestones: [good], relationships: [{ id: {} }] },
     ]) {
       await expect((async () => s.backup.restoreBackup(s.backup.readBackup(file)))()).rejects.toThrow(/not a lifeGLANCE backup/)
     }
-    expect((await s.db.dbGetAll()).length).toBe(before)
+    expect(await stored()).toEqual(before)
+  })
+
+  it('still restores older files: a bare milestone list, and a chapter without members', async () => {
+    const s = await setup()
+    const m = { id: 'a', title: '', date: '-000500-01-01T00:00:00.000Z' }
+    await s.backup.restoreBackup(s.backup.readBackup([m]))
+    expect((await s.db.dbGetAll()).map(x => x.id)).toEqual(['a'])
+    await s.backup.restoreBackup(s.backup.readBackup({ milestones: [m], chapters: [{ id: 'c', title: 'c', start: '2001-01-01T00:00:00.000Z' }] }))
+    expect((await s.db.dbGetAllChapters()).map(x => x.id)).toEqual(['c'])
   })
 })
 
