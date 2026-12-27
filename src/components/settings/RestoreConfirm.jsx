@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // The last step before "restore from file" replaces what is saved here. A list
@@ -9,7 +9,8 @@ export default function RestoreConfirm({ fileName, here, inFile, onCancel, onCon
   const { t: tc } = useTranslation('common')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
+  // A layout effect, so Escape works from the moment the sheet is on screen.
+  useLayoutEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !busy) onCancel() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
