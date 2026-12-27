@@ -154,12 +154,29 @@ export async function buildBackup({ lifeIds = null } = {}) {
   }
 }
 
+// Restore deletes before it writes, so a record the stores would reject has to
+// be caught while reading the file, when nothing has been touched yet.
+// The title is what tells a milestone from another app's dated list.
+const hasId = (r) => typeof r?.id === 'string' && r.id !== ''
+const isDated = (r, dateField) => hasId(r) && typeof r.title === 'string' && !Number.isNaN(Date.parse(r[dateField]))
+const isChapter = (c) => isDated(c, 'start') && (c.milestoneIds == null || Array.isArray(c.milestoneIds))
+function assertRecords({ milestones, chapters = [], lifeRecords, relationships }) {
+  const ok = milestones.every(m => isDated(m, 'date')) && chapters.every(isChapter) &&
+    (lifeRecords ?? []).every(hasId) && (relationships ?? []).every(hasId)
+  if (!ok) throw new Error('This file is not a lifeGLANCE backup.')
+}
+
 /**
  * Read a parsed backup file into one shape, whatever its age. Throws on a file
  * that cannot be restored.
  */
 export function readBackup(parsed) {
-  if (Array.isArray(parsed)) return { milestones: parsed, photos: {}, chapters: [], lifeRecords: null, relationships: null, lifePhotos: {} }
+  if (Array.isArray(parsed)) {
+    // An empty list is some other file too: this format always held milestones.
+    if (parsed.length === 0) throw new Error('This file is not a lifeGLANCE backup.')
+    assertRecords({ milestones: parsed })
+    return { milestones: parsed, photos: {}, chapters: [], lifeRecords: null, relationships: null, lifePhotos: {} }
+  }
   if (!parsed || typeof parsed !== 'object') throw new Error('This file is not a lifeGLANCE backup.')
   // Backups with an 'eras' key instead of 'chapters' are from a pre-rename dev
   // build and are not supported.
@@ -167,19 +184,23 @@ export function readBackup(parsed) {
     throw new Error('This backup was created before the Chapters rename and cannot be imported. Please regenerate the backup from the app.')
   }
   if (!Array.isArray(parsed.milestones)) throw new Error('This file is not a lifeGLANCE backup.')
+  const chapters = Array.isArray(parsed.chapters) ? parsed.chapters : []
+  // null = the file predates Lives: leave this device's Lives as they are.
+  const lifeRecords = Array.isArray(parsed.lifeRecords) ? parsed.lifeRecords : null
+  const relationships = Array.isArray(parsed.relationships) ? parsed.relationships : null
+  assertRecords({ milestones: parsed.milestones, chapters, lifeRecords, relationships })
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
   return {
     shared: parsed.scope === 'shared',
     milestones: parsed.milestones,
     photos: obj(parsed.photos),
-    chapters: Array.isArray(parsed.chapters) ? parsed.chapters : [],
+    chapters,
     categories: Array.isArray(parsed.categories) && parsed.categories.length > 0 ? parsed.categories : null,
     categoriesUpdatedAt: parsed.categoriesUpdatedAt || '',
     birthday: typeof parsed.birthday === 'string' && parsed.birthday ? parsed.birthday : null,
     birthdayUpdatedAt: parsed.birthdayUpdatedAt || '',
-    // null = the file predates Lives: leave this device's Lives as they are.
-    lifeRecords: Array.isArray(parsed.lifeRecords) ? parsed.lifeRecords : null,
-    relationships: Array.isArray(parsed.relationships) ? parsed.relationships : null,
+    lifeRecords,
+    relationships,
     lifePhotos: obj(parsed.lifePhotos),
   }
 }
@@ -192,15 +213,20 @@ export function backupHasOtherLives(backup) {
   return backup.chapters.some(c => chapterLifeIds(c).some(id => id !== ME_LIFE_ID))
 }
 
+/** Throws if `backup` (from readBackup) may not replace this device's data. */
+export function assertRestorable(backup) {
+  if (backup.shared) throw new SharedFileRestoreError()
+  if (backupHasOtherLives(backup) && !canUseMultipleLives()) {
+    throw new MultipleLivesBlockedError(blockingWriters())
+  }
+}
+
 /**
  * Replace this device's data with `backup` (from readBackup). Returns the
  * restored milestones and chapters, and the birthday if the file set one.
  */
 export async function restoreBackup(backup) {
-  if (backup.shared) throw new SharedFileRestoreError()
-  if (backupHasOtherLives(backup) && !canUseMultipleLives()) {
-    throw new MultipleLivesBlockedError(blockingWriters())
-  }
+  assertRestorable(backup)
 
   // restoreMilestones clears the whole media store, Life photos included. A
   // file without Lives leaves them as they are, so keep their photos.

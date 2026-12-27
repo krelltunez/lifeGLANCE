@@ -345,6 +345,10 @@ and tablets show the app's existing "rotate your device" screen.)
   stays named Me; its birth date goes back to the birthday setting. A file with
   no `lifeRecords` (4.x, or the oldest bare-array format) replaces milestones and
   chapters and leaves Lives, their photos and relationships as they are.
+- **Restore checks, then asks, then replaces.** It deletes before it writes, so
+  `readBackup` refuses the whole file if any record is unusable, and a
+  confirmation shows the file name and how many milestones are here and in the
+  file (another app's list can pass for a bare-array backup).
 - **The gate:** while an older device has synced in the last 60 days, a file
   that holds any Life but Me (in Life records, milestone memberships, chapters,
   or relationships) is refused before anything changes, with the gate message.
