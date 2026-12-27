@@ -367,16 +367,17 @@ test('restore from file asks first, and cancelling keeps everything', async () =
       req.onsuccess = () => { open.result.close(); resolve(req.result.map(m => m.title)) }
     }
   }))
-  const pick = async (items) => {
+  // `answer` is what the app shows once it has read the file.
+  const pick = async (items, answer = '.restore-confirm') => {
     await page.locator('.header-right > .action-link').nth(1).click()
     await page.locator('.settings-sheet input[accept=".json"]').last().setInputFiles({
       name: 'todo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(items)),
     })
-    await page.waitForSelector('.settings-sheet', { state: 'detached' })
+    await page.waitForSelector(answer)
   }
   const list = [{ id: 'a', title: 'Milk', date: '2026-01-01' }]
   const before = (await titles()).length
-  await pick([{ item: 'Milk' }])
+  await pick([{ item: 'Milk' }], 'text=not a lifeGLANCE backup')
   expect('it asked about a file that is no backup', !(await page.locator('.restore-confirm').count()))
   await pick(list)
   expect('the error lies over the buttons', await reachable(page, '.restore-confirm .btn-danger'))

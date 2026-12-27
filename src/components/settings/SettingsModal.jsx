@@ -129,8 +129,10 @@ export default function SettingsModal({
   }
 
   async function handleFileChange(e) {
-    await onRestoreFile(e)
+    // Closed first: still open under the restore question, this sheet's Escape
+    // handler could take the key meant for it.
     onClose()
+    await onRestoreFile(e)
   }
 
   async function handleIcsFileChange(e) {
