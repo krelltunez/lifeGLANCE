@@ -45,6 +45,26 @@ export function getMsPerPx(zoom, width, customHalfMs = 0) {
   return (half * 2) / width
 }
 
+/** Half the span a zoom shows, in ms. */
+export function halfSpanMs(zoom, customHalfMs = 0) {
+  return HALF_RANGE_MS[zoom] ?? customHalfMs
+}
+
+/**
+ * The named level one step in (dir 1) or out (dir -1), or null at the end. From
+ * a span that is not a named level (custom, or a home range) that is the nearest
+ * level that really is tighter or wider than what is on screen.
+ */
+export function stepZoomLevel(zoom, dir, customHalfMs = 0) {
+  const idx = ZOOM_LEVELS.indexOf(zoom)
+  if (idx !== -1) return ZOOM_LEVELS[idx + dir] ?? null
+  // 1%: a custom span equal to a level is that level, not a step away from it.
+  const next = dir > 0
+    ? ZOOM_LEVELS.find(z => HALF_RANGE_MS[z] < customHalfMs * 0.99)
+    : ZOOM_LEVELS.filter(z => HALF_RANGE_MS[z] > customHalfMs * 1.01).pop()
+  return next ?? null
+}
+
 // Pinch-to-zoom bounds, expressed as half-span in ms: ~1 month visible at max
 // zoom-in, ~300 years visible at max zoom-out.
 export const PINCH_MIN_HALF_MS = 14  * 24 * 3600 * 1000

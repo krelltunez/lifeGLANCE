@@ -254,7 +254,7 @@ async function runImport(backup, decisions, { dryRun }) {
 async function fillLife(id, f, photoUri, now) {
   const life = await dbGetLife(id)
   if (!life) return
-  const FIELDS = ['nickname', 'about', 'deathDate', 'color', 'notes', ...(id === ME_LIFE_ID ? [] : ['birthDate'])]
+  const FIELDS = ['nickname', 'about', 'deathDate', 'color', 'notes', 'homeRange', ...(id === ME_LIFE_ID ? [] : ['birthDate'])]
   const fill = {}
   for (const k of FIELDS) if (!life[k] && f[k]) fill[k] = f[k]
   if (id === ME_LIFE_ID && f.birthDate && !localStorage.getItem(BIRTHDAY_KEY)) {

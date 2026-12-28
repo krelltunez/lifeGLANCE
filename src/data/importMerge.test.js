@@ -155,6 +155,21 @@ describe('importing', () => {
     expect(mom).toMatchObject({ name: 'Mother', notes: 'mine', birthDate: '1960-03-04', photo_id: `${momHere.id}-photo` })
   })
 
+  it('a matched Life takes the file\'s home range only when it has none', async () => {
+    const s = await setup()
+    const theirs = { on: true, start: '1960-01-01', end: '2050-12-31' }
+    const mine = { on: false, start: '1970-01-01', end: '2000-12-31' }
+    const file = s.backup.readBackup(sisterFile())
+    file.lifeRecords = file.lifeRecords.map(l => (l.id === 'momX' ? { ...l, homeRange: theirs } : l))
+    const none = await s.lives.createLife({ name: 'Mother' })
+    const has = await s.lives.createLife({ name: 'Mum', homeRange: mine })
+    for (const l of [none, has]) {
+      await s.im.applyImport(file, { me: { action: 'skip' }, momX: { action: 'match', targetId: l.id } })
+    }
+    expect((await s.db.dbGetLife(none.id)).homeRange).toEqual(theirs)
+    expect((await s.db.dbGetLife(has.id)).homeRange).toEqual(mine)
+  })
+
   it('drops an edge equal to one here, and never adds a Life\'s edge to itself', async () => {
     const s = await setup()
     const momHere = await s.lives.createLife({ name: 'Mom' })

@@ -18,6 +18,7 @@
   "zoomLabelMonths": "Monate",
   "zoomLabelWeeks": "Wochen",
   "zoomLabelCustom": "benutzerdefiniert",
+  "zoomLabelRange": "gesamt",
   "zoomYrUnit": "J.",
   "viewing": "Ansicht: {{zoom}}",
   "viewPast": "← Vergangenheit",

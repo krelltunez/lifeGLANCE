@@ -18,6 +18,7 @@
   "zoomLabelMonths": "月图",
   "zoomLabelWeeks": "周图",
   "zoomLabelCustom": "自订",
+  "zoomLabelRange": "全程",
   "zoomYrUnit": "年",
   "viewing": "展示: {{zoom}}",
   "viewPast": "← 回顾昔日",

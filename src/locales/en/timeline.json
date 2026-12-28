@@ -18,6 +18,7 @@
   "zoomLabelMonths": "months",
   "zoomLabelWeeks": "weeks",
   "zoomLabelCustom": "custom",
+  "zoomLabelRange": "full range",
   "zoomYrUnit": "yr",
   "viewing": "viewing: {{zoom}}",
   "viewPast": "← past",

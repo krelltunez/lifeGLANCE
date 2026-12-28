@@ -121,7 +121,10 @@ history captures lives.
       migration, so two devices can never produce two Mes. An imported `me`
       from someone else's export is never matched by id (Phase 5).
     - Life record: `{ id, name, nickname?, about?, birthDate?, deathDate?,
-      photo_id?, color?, notes?, created_at, updated_at }`. Me's birth date stays
+      photo_id?, color?, notes?, homeRange?, created_at, updated_at }`.
+      `homeRange` (issue #448) is `{ on, start, end }`: fixed dates the Life's
+      timeline opens on and returns to with "full range". It never limits pan or
+      zoom, and compare ignores it. Me's birth date stays
       in the existing birthday setting, so older devices and the widgets keep
       reading the same value.
     - Milestone: `lifeOps: { [lifeId]: { op: 'add'|'remove', at } }`. The set of
