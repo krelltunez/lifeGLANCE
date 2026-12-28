@@ -132,7 +132,7 @@ export async function loadLives() {
 
 export const getLife = (id) => dbGetLife(id)
 
-export function buildLife({ name, nickname = '', about = '', birthDate = null, deathDate = null, color = null, notes = '' }) {
+export function buildLife({ name, nickname = '', about = '', birthDate = null, deathDate = null, color = null, notes = '', homeRange = null }) {
   if (!name || !name.trim()) throw new Error('A Life needs a name')
   const now = new Date().toISOString()
   return {
@@ -145,6 +145,7 @@ export function buildLife({ name, nickname = '', about = '', birthDate = null, d
     photo_id: null,   // reserved: Life photos use the GLANCEvault blob path (Phase 3)
     color,
     notes,
+    ...(homeRange ? { homeRange } : {}),   // utils/homeRange.js
     created_at: now,
     updated_at: now,
   }

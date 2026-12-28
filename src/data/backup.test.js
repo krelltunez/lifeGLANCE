@@ -109,6 +109,19 @@ describe('restoring a backup', () => {
     expect(await photoBytes(s.db, f.mom.id)).toEqual([...PNG])
   })
 
+  it("brings back each Life's home range, Me's included", async () => {
+    const s = await setup()
+    const range = { on: true, start: '1991-01-01', end: '2071-12-31' }
+    const mom = await s.lives.createLife({ name: 'Mom', homeRange: range })
+    await s.lives.updateLife('me', { homeRange: { ...range, on: false } }, await s.db.dbGetLife('me'))
+    const file = JSON.parse(JSON.stringify(await s.backup.buildBackup()))
+    await s.lives.updateLife(mom.id, { homeRange: null }, mom)
+    await s.lives.updateLife('me', { homeRange: null }, await s.db.dbGetLife('me'))
+    await s.backup.restoreBackup(s.backup.readBackup(file))
+    expect((await s.db.dbGetLife(mom.id)).homeRange).toEqual(range)
+    expect((await s.db.dbGetLife('me')).homeRange).toEqual({ ...range, on: false })
+  })
+
   it('never deletes Me, and keeps Me named Me whatever the file says', async () => {
     const s = await setup()
     await family(s)

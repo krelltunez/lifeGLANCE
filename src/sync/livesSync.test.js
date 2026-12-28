@@ -120,6 +120,15 @@ describe('Life records on the vault', () => {
     expect(a.store.lives.get('L1').name).toBe('Mother')
   })
 
+  it("a Life's home range (issue #448) reaches the other device whole", async () => {
+    const v = vault()
+    const a = await device(v, 'a'), b = await device(v, 'b')
+    const homeRange = { on: true, start: '1991-01-01', end: '2071-12-31' }
+    a.store.lives.put({ id: 'me', name: 'Me', homeRange, created_at: T1, updated_at: T1 }); a.dirty.add('me')
+    await converge([a, b])
+    expect(b.store.lives.get('me').homeRange).toEqual(homeRange)
+  })
+
   it('concurrent edits settle on the newer one, even when the older is pushed last', async () => {
     // The engine pushes before it pulls: B's older edit lands on top of A's
     // newer row. A must see that and push its own again.

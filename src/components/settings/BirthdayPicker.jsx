@@ -14,7 +14,8 @@ function daysInMonth(year, month) {
 // (issue #243); dropdowns make it a few taps. The stored value keeps the exact
 // same YYYY-MM-DD string the date input produced, so age math and sync are
 // unchanged. Fields are ordered per locale (dateFieldOrder).
-export default function BirthdayPicker({ value, onChange, language, tc }) {
+// `lastYear` lets another date (a home range's end) reach into the future.
+export default function BirthdayPicker({ value, onChange, language, tc, lastYear = new Date().getFullYear() }) {
   const months = monthNames(language, 'long')
 
   const parse = (v) => {
@@ -32,8 +33,7 @@ export default function BirthdayPicker({ value, onChange, language, tc }) {
     setParts(parse(value))
   }
 
-  const nowYear = new Date().getFullYear()
-  const years = Array.from({ length: nowYear - 1900 + 1 }, (_, i) => String(nowYear - i))
+  const years = Array.from({ length: lastYear - 1900 + 1 }, (_, i) => String(lastYear - i))
   const days = Array.from({ length: daysInMonth(parts.y, parts.mo) }, (_, i) => String(i + 1))
 
   function update(next) {

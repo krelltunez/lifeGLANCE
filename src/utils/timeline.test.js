@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyRecurFilter, getTickMarks, assignLanes, computePinchZoom, PINCH_MIN_HALF_MS, PINCH_MAX_HALF_MS, getMsPerPx, pickWheelAxis, wheelDeltaPx, wheelPanPx, wheelPanMs, WHEEL_GESTURE_GAP_MS, WHEEL_LINE_PX } from './timeline'
+import { stepZoomLevel, applyRecurFilter, getTickMarks, assignLanes, computePinchZoom, PINCH_MIN_HALF_MS, PINCH_MAX_HALF_MS, getMsPerPx, pickWheelAxis, wheelDeltaPx, wheelPanPx, wheelPanMs, WHEEL_GESTURE_GAP_MS, WHEEL_LINE_PX } from './timeline'
 
 // Helper to build a minimal milestone-like object
 function ms(id, dateStr, recurrence_id = null) {
@@ -320,5 +320,35 @@ describe('getTickMarks: labels on a narrow timeline', () => {
   it('keeps every tick, labelled or not', () => {
     const args = ['years', NOW - 10 * YEAR, NOW + 10 * YEAR, 393, 'en']
     expect(getTickMarks(...args, 22).map(t => t.x)).toEqual(getTickMarks(...args).map(t => t.x))
+  })
+})
+
+describe('stepZoomLevel', () => {
+  const years = n => n * 365.25 * 24 * 3600 * 1000
+
+  it('steps through the named levels and stops at both ends', () => {
+    expect(stepZoomLevel('years', 1)).toBe('months')
+    expect(stepZoomLevel('years', -1)).toBe('30yr')
+    expect(stepZoomLevel('weeks', 1)).toBeNull()
+    expect(stepZoomLevel('decades', -1)).toBeNull()
+  })
+
+  it('steps in from a custom span to a tighter level, never a wider one', () => {
+    expect(stepZoomLevel('custom', 1, years(40.5))).toBe('30yr')
+    expect(stepZoomLevel('custom', 1, years(15))).toBe('years')
+    expect(stepZoomLevel('custom', 1, years(5))).toBe('months')
+    expect(stepZoomLevel('custom', 1, years(0.1))).toBeNull()
+  })
+
+  it('steps out from a custom span to a wider level', () => {
+    expect(stepZoomLevel('custom', -1, years(40.5))).toBe('decades')
+    expect(stepZoomLevel('custom', -1, years(5))).toBe('years')
+    expect(stepZoomLevel('custom', -1, years(0.1))).toBe('weeks')
+    expect(stepZoomLevel('custom', -1, years(120))).toBeNull()
+  })
+
+  it('does not step to the level a custom span already equals', () => {
+    expect(stepZoomLevel('custom', 1, years(10))).toBe('months')
+    expect(stepZoomLevel('custom', -1, years(10))).toBe('30yr')
   })
 })

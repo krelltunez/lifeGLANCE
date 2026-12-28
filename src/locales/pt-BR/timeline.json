@@ -18,6 +18,7 @@
   "zoomLabelMonths": "meses",
   "zoomLabelWeeks": "semanas",
   "zoomLabelCustom": "personalizado",
+  "zoomLabelRange": "completo",
   "zoomYrUnit": "a.",
   "viewing": "vista: {{zoom}}",
   "viewPast": "← passado",

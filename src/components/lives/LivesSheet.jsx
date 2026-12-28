@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import BirthdayPicker from '../settings/BirthdayPicker'
 import { COLOR_PALETTE } from '../../utils/colors'
+import { homeRangeError } from '../../utils/homeRange'
 import { createLife, updateLife, deleteLife, lifeBirthDate, ME_LIFE_ID } from '../../data/lives'
 import { deleteLifeImpact } from '../../data/lifeMembership'
 import { listRelationships, relationshipToMe, setRelationshipToMe, RELATIONSHIP_TYPES } from '../../data/relationships'
@@ -122,6 +123,9 @@ export default function LivesSheet({ lives, milestones, chapters, start = 'list'
   )
 }
 
+// How far ahead a home range can reach: a whole life, for someone born today.
+const RANGE_YEARS_AHEAD = 100
+
 // The picker's option for each type: relationshipParent and so on. (Not
 // relationship_<type>: i18next reads a trailing _other as a plural form.)
 const relationshipKey = (type) => `relationship${type[0].toUpperCase()}${type.slice(1)}`
@@ -140,6 +144,7 @@ function LifeForm({ life, edges, t, tc, language, onCancel, onClose, onSaved, on
   const [deathDate, setDeath]   = useState(life?.deathDate ?? '')
   const [color, setColor]       = useState(life?.color ?? null)
   const [notes, setNotes]       = useState(life?.notes ?? '')
+  const [range, setRange]       = useState(() => ({ on: false, start: '', end: '', ...life?.homeRange }))
   const [error, setError]       = useState(null)
   // Photo: a newly picked file (saved after the Life), or a removal.
   const [photoFile, setPhotoFile]       = useState(null)
@@ -167,11 +172,24 @@ function LifeForm({ life, edges, t, tc, language, onCancel, onClose, onSaved, on
     if (photoRef.current) photoRef.current.value = ''
   }
 
+  // Turning it on starts from the dates above; dates already chosen stay.
+  function toggleRange(on) {
+    setError(null)
+    setRange(r => (on ? { ...r, on, start: r.start || birthDate, end: r.end || deathDate } : { ...r, on }))
+  }
+  function changeRange(dates) {
+    setError(null)
+    setRange(r => ({ ...r, ...dates }))
+  }
+
   async function save(e) {
     e.preventDefault()
     if (!isMe && !name.trim()) { setError(t('nameRequired')); return }
     if (birthDate && deathDate && deathDate < birthDate) { setError(t('deathBeforeBirth')); return }
-    const fields = { birthDate: birthDate || null, deathDate: deathDate || null, color, notes }
+    const rangeError = range.on ? homeRangeError(range.start, range.end) : null
+    if (rangeError) { setError(t(rangeError === 'incomplete' ? 'homeRangeIncomplete' : 'homeRangeOrder')); return }
+    const homeRange = range.on || range.start || range.end ? range : null
+    const fields = { birthDate: birthDate || null, deathDate: deathDate || null, color, notes, homeRange }
     try {
       let saved
       if (isMe) {
@@ -259,6 +277,26 @@ function LifeForm({ life, edges, t, tc, language, onCancel, onClose, onSaved, on
       <div className="sheet-field">
         <span className="field-label">{t('deathDateLabel')}</span>
         <BirthdayPicker value={deathDate} onChange={setDeath} language={language} tc={tc} />
+      </div>
+
+      <div className="sheet-field">
+        <span className="field-label">{t('homeRangeLabel')}</span>
+        <label className="settings-toggle-row">
+          <span className="settings-toggle-label">{t('homeRangeToggle')}</span>
+          <input type="checkbox" className="settings-toggle" checked={range.on}
+            onChange={e => toggleRange(e.target.checked)} />
+        </label>
+        {range.on && (
+          <>
+            <p className="lives-intro">{t('homeRangeNote')}</p>
+            <span className="field-label">{t('homeRangeStart')}</span>
+            <BirthdayPicker value={range.start} onChange={start => changeRange({ start })} language={language} tc={tc}
+              lastYear={new Date().getFullYear() + RANGE_YEARS_AHEAD} />
+            <span className="field-label">{t('homeRangeEnd')}</span>
+            <BirthdayPicker value={range.end} onChange={end => changeRange({ end })} language={language} tc={tc}
+              lastYear={new Date().getFullYear() + RANGE_YEARS_AHEAD} />
+          </>
+        )}
       </div>
 
       <div className="sheet-field">

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react'
+import React, { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import Timeline          from './Timeline'
 import { collectCssVariables, embeddedFontFaces } from './exportImageHelpers'
@@ -18,8 +18,9 @@ import HiddenMilestonesModal from './HiddenMilestonesModal'
 import IcsImportModal    from '../import/IcsImportModal'
 import MinimapBar        from '../minimap/MinimapBar'
 import TypewriterText    from '../ui/TypewriterText'
-import { ZOOM_LEVELS, applyRecurFilter, pickWheelAxis, wheelPanPx } from '../../utils/timeline'
+import { ZOOM_LEVELS, applyRecurFilter, halfSpanMs, pickWheelAxis, stepZoomLevel, wheelPanPx } from '../../utils/timeline'
 import { getDefaultZoom, setDefaultZoom } from '../../utils/defaultZoom'
+import { homeRangeOf } from '../../utils/homeRange'
 import { expandAnnualDates } from '../../utils/recurrence'
 import { loadCategories } from '../../utils/colors'
 import { getMilestoneVisibility, precomputeEndpoints, filterChaptersByCategory } from '../../utils/visibility'
@@ -70,7 +71,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useWindowHeight } from '../../hooks/useWindowHeight'
 import { SHORT_QUERY, NARROW_QUERY, textSizeFor } from '../../utils/viewport'
 
-const ZOOM_RANK = { decades: 5, '30yr': 4, years: 3, months: 2, weeks: 1, custom: 3.5 }
+const YEAR_MS = 365.25 * 24 * 3600 * 1000
 
 const TEXT_SIZES = {
   small:  '19px',
@@ -105,6 +106,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     months:  t('zoomLabelMonths'),
     weeks:   t('zoomLabelWeeks'),
     custom:  t('zoomLabelCustom'),
+    range:   t('zoomLabelRange'),
   }
   const RECUR_LABELS = {
     next:   t('recurLabelNext'),
@@ -209,6 +211,16 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   }, [narrowHeader, multiLife])
   const lifeBirthday  = currentLifeId === ME_LIFE_ID ? birthday : (currentLife.birthDate || '')
   const lifeDeath     = currentLife.deathDate || ''
+  // The Life's home range (utils/homeRange.js) is the zoom 'range', offered only
+  // when the Life has one. Its place comes from its dates on every render, not
+  // from panMs, which counts from now and would drift. What draws the timeline
+  // gets it as a custom span; the first pan or zoom makes it one (handlePan).
+  const homeRange     = React.useMemo(() => homeRangeOf(lives.find(l => l.id === currentLifeId)), [lives, currentLifeId])
+  const onRange       = zoom === 'range' && !!homeRange
+  const customHalfMs  = onRange ? homeRange.halfMs : customYears * YEAR_MS
+  const viewPanMs     = onRange ? homeRange.centerMs - Date.now() : panMs
+  const viewZoom      = zoom === 'range' ? 'custom' : zoom
+  const zoomChoices   = homeRange ? [...ZOOM_LEVELS, 'custom', 'range'] : [...ZOOM_LEVELS, 'custom']
   const [livesSheet, setLivesSheet] = useState(null)   // null | 'list' | 'add' | 'restoreBlocked'
   const [restoring, setRestoring] = useState(null)     // { fileName, backup } waiting for the restore confirmation
   const [importing, setImporting] = useState(null)     // a backup read for Import and merge
@@ -477,17 +489,82 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   })
 
   // ── Zoom ─────────────────────────────────────────────────────────────────────
-  const handleZoom = useCallback((newZoom) => {
-    if (newZoom === zoom) return
-    pinchToCustomRef.current = false // deliberate zoom pick → the custom input may autofocus
-    const dir = ZOOM_RANK[newZoom] > ZOOM_RANK[zoom] ? 'zooming-out' : 'zooming-in'
-    setZoomAnim(dir)
-    setTimeout(() => { setZoom(newZoom); setZoomAnim('') }, ZOOM_ANIM_MS)
-  }, [zoom])
+  // What is on screen as of the last commit, for timers and the pan callback.
+  const viewStateRef = useRef(null)
+  useLayoutEffect(() => {
+    viewStateRef.current = { homeRange, halfMs: halfSpanMs(viewZoom, customHalfMs), panMs: viewPanMs }
+  })
+  // Set once the user (or a launch target) has moved the view, so Lives that
+  // load late do not move it back to the home range.
+  const viewMovedRef = useRef(false)
 
-  useEffect(() => { zoomRef.current = zoom }, [zoom])
+  // Every zoom change goes through here: zoomRef has to be right at once, since
+  // a pan can arrive before the next render.
+  const applyZoom = useCallback((z) => { zoomRef.current = z; setZoom(z) }, [])
+
+  // Show the Life's home range. jumpToPan first: it ends a smooth pan still
+  // running, whose next frame would leave the range again.
+  const showHomeRange = useCallback((range) => {
+    timelineRef.current?.jumpToPan(range.centerMs - Date.now())
+    setViewMode('all')
+    applyZoom('range')
+  }, [applyZoom])
+
+  const handleZoom = useCallback((newZoom) => {
+    if (newZoom === zoomRef.current) return
+    viewMovedRef.current = true
+    pinchToCustomRef.current = false // deliberate zoom pick → the custom input may autofocus
+    const target = newZoom === 'range' ? viewStateRef.current.homeRange?.halfMs : halfSpanMs(newZoom, customYears * YEAR_MS)
+    setZoomAnim(target > viewStateRef.current.halfMs ? 'zooming-out' : 'zooming-in')
+    setTimeout(() => {
+      setZoomAnim('')
+      const { homeRange: range, panMs: pan } = viewStateRef.current
+      if (newZoom === 'range') {
+        if (range) showHomeRange(range)
+        return
+      }
+      if (zoomRef.current === 'range') setPanMs(pan)
+      applyZoom(newZoom)
+    }, ZOOM_ANIM_MS)
+  }, [customYears, applyZoom, showHomeRange])
+
   const handleZoomRef = useRef(handleZoom)
   useEffect(() => { handleZoomRef.current = handleZoom }, [handleZoom])
+
+  // One level in (1) or out (-1) from what is on screen. False at the end.
+  const stepZoom = useCallback((dir) => {
+    const next = stepZoomLevel(zoomRef.current, dir, viewStateRef.current.halfMs)
+    if (next) handleZoomRef.current(next)
+    return !!next
+  }, [])
+
+  // Every pan from the timeline, the minimap and compare. On the home range it
+  // becomes a custom zoom of the same span, except for a move too small to see
+  // (a click on a card arrives as one).
+  const handlePan = useCallback((newPanMs) => {
+    if (zoomRef.current === 'range') {
+      const { halfMs, panMs: shown } = viewStateRef.current
+      if (Math.abs(newPanMs - shown) < halfMs * 0.004) return
+      pinchToCustomRef.current = true
+      setCustomYears(halfMs / YEAR_MS)
+      applyZoom('custom')
+    }
+    viewMovedRef.current = true
+    setPanMs(newPanMs)
+  }, [applyZoom])
+
+  // The range on screen was turned off or removed: stay where it was. (On a
+  // switch to a Life without one, "Switching Lives" below picks the view.)
+  const lastRangeRef = useRef(null)
+  useLayoutEffect(() => {
+    if (onRange) { lastRangeRef.current = { ...homeRange, lifeId: currentLifeId }; return }
+    const last = lastRangeRef.current
+    if (zoomRef.current !== 'range' || last?.lifeId !== currentLifeId) return
+    pinchToCustomRef.current = true
+    setCustomYears(last.halfMs / YEAR_MS)
+    setPanMs(last.centerMs - Date.now())
+    applyZoom('custom')
+  }, [onRange, homeRange, currentLifeId, applyZoom])
 
   // Wheel: vertical scroll / trackpad pinch steps the zoom; a horizontal swipe,
   // tilt wheel or Shift+wheel pans continuously. The axis is picked per gesture
@@ -506,26 +583,24 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
       }
       if (gesture.axis !== 'zoom' || e.deltaY === 0) return
       if (zoomLocked.current) return
-      const idx     = ZOOM_LEVELS.indexOf(zoomRef.current)
-      const nextIdx = e.deltaY < 0 ? idx + 1 : idx - 1
-      if (nextIdx < 0 || nextIdx >= ZOOM_LEVELS.length) return
+      if (!stepZoom(e.deltaY < 0 ? 1 : -1)) return
       zoomLocked.current = true
       setTimeout(() => { zoomLocked.current = false }, ZOOM_ANIM_MS + 60)
-      handleZoomRef.current(ZOOM_LEVELS[nextIdx])
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [])
+  }, [stepZoom])
 
   // Pinch-to-zoom: the timeline reports an absolute half-span (ms) and pan
   // offset per gesture frame. Drive the continuous 'custom' zoom directly (no
   // stepped animation), the same path drill-to-chapter uses to enter custom.
   const handlePinch = useCallback((halfMs, newPanMs) => {
     pinchToCustomRef.current = true // entered custom via pinch → don't autofocus (no keyboard pop)
-    setZoom('custom')
-    setCustomYears(halfMs / (365.25 * 24 * 3600 * 1000))
+    viewMovedRef.current = true
+    applyZoom('custom')
+    setCustomYears(halfMs / YEAR_MS)
     setPanMs(newPanMs)
-  }, [])
+  }, [applyZoom])
 
   // ── Visibility precomputation ─────────────────────────────────────────────────
   // Precompute endpoint data once per chapters change. This is O(chapters × members)
@@ -640,8 +715,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   // ── Cluster click: zoom in one level and pan to cluster centre ───────────────
   function handleClusterClick(clusterCenterMs) {
     timelineRef.current?.panToMs(clusterCenterMs)
-    const idx = ZOOM_LEVELS.indexOf(zoom)
-    if (idx < ZOOM_LEVELS.length - 1) handleZoom(ZOOM_LEVELS[idx + 1])
+    stepZoom(1)
   }
 
   // ── Search select ────────────────────────────────────────────────────────────
@@ -704,12 +778,6 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     timelineRef.current?.panToMs(new Date(m.date).getTime())
     setDetail(m)
   }
-  useEffect(() => {
-    const target = pendingTargetRef.current
-    if (!target || currentLifeId !== ME_LIFE_ID) return
-    pendingTargetRef.current = null
-    openTargetRef.current(target)
-  }, [currentLifeId])
   // A chapter opens on the render after any chapter open before it has closed,
   // so the view saved for leaving it is the timeline's own.
   const openChapterRef = useRef(null)
@@ -759,6 +827,8 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
 
   // ── View mode ────────────────────────────────────────────────────────────────
   function handleViewMode(mode) {
+    handlePan(0)   // also leaves the home range
+    if (zoomRef.current === 'range') { applyZoom('custom'); setCustomYears(customHalfMs / YEAR_MS) }
     setViewMode(mode)
     setPanMs(0)
     if (timelineRef.current) timelineRef.current.resetPan()
@@ -827,7 +897,36 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     const fromCompare = compareSwitchRef.current === currentLifeId
     compareSwitchRef.current = null
     if (drilledChapter && !fromCompare) exitDrillIn(true)
+    // The home range is the Life's own: go to the new Life's, or from the old
+    // Life's back to the default view. Compare, and a chapter opened from it,
+    // keep the view they have.
+    if (fromCompare || showCompare || !homeShownRef.current) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the view follows the Life, once per switch
+    if (homeRange) showHomeRange(homeRange)
+    else if (zoomRef.current === 'range') {
+      timelineRef.current?.jumpToPan(0)
+      setPanMs(0)
+      applyZoom(defaultZoom)
+    }
   }, [currentLifeId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Open on the home range, once, when the Lives have loaded: they arrive after
+  // the first render, and with them the Life this device last had on screen.
+  const homeShownRef = useRef(false)
+  useLayoutEffect(() => {
+    if (homeShownRef.current || !lives.length) return
+    homeShownRef.current = true
+    if (homeRange && !viewMovedRef.current) showHomeRange(homeRange)
+  }, [lives]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A launch target that needed a switch to Me: after the switch above, which
+  // may have moved the view to Me's home range.
+  useEffect(() => {
+    const target = pendingTargetRef.current
+    if (!target || currentLifeId !== ME_LIFE_ID) return
+    pendingTargetRef.current = null
+    openTargetRef.current(target)
+  }, [currentLifeId])
 
   function handleSwitchLife(id) {
     if (id === currentLifeId) return
@@ -885,15 +984,13 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
         case 'ArrowUp': {
           if (anyModal) break
           e.preventDefault()
-          const upIdx = ZOOM_LEVELS.indexOf(s.zoom)
-          if (upIdx < ZOOM_LEVELS.length - 1) handleZoomRef.current(ZOOM_LEVELS[upIdx + 1])
+          stepZoom(1)
           break
         }
         case 'ArrowDown': {
           if (anyModal) break
           e.preventDefault()
-          const downIdx = ZOOM_LEVELS.indexOf(s.zoom)
-          if (downIdx > 0) handleZoomRef.current(ZOOM_LEVELS[downIdx - 1])
+          stepZoom(-1)
           break
         }
         case 't': case 'T': {
@@ -1471,7 +1568,8 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
 
     // Save current view state in a ref so exitDrillIn always reads the latest value
     // regardless of which render's closure calls it.
-    predrillRef.current = { zoom, customYears, panMs }
+    predrillRef.current = { zoom, customYears, panMs: viewPanMs }
+    viewMovedRef.current = true
 
     // Set drilledChapter immediately (before the animation) so that keyStateRef
     // reflects the drilled state right away — this means ESC works during the
@@ -1489,7 +1587,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
 
     setZoomAnim('zooming-in')
     setTimeout(() => {
-      setZoom('custom')
+      applyZoom('custom')
       setCustomYears(Math.max(0.1, halfYears))
       setPanMs(chapterCenterMs - Date.now())
       setZoomAnim('')
@@ -1500,7 +1598,10 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     const restore = () => {
       const saved = predrillRef.current
       if (saved) {
-        setZoom(saved.zoom)
+        // jumpToPan before the zoom: a smooth pan still running would otherwise
+        // move the view again, and take it off the home range.
+        timelineRef.current?.jumpToPan(saved.panMs)
+        applyZoom(saved.zoom)
         setCustomYears(saved.customYears)
         setPanMs(saved.panMs)
         predrillRef.current = null
@@ -1821,7 +1922,6 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   // not dimmed) and only the drilled chapter's ribbon. The stat-panel highlights still
   // apply among whichever members happen to be the next/prev highlighted milestone.
   const isEmpty = filteredMilestones.length === 0 && milestones.length === 0
-  const customHalfMs  = customYears * 365.25 * 24 * 3600 * 1000
   const drillMilestones = drilledChapter
     ? milestones.filter(m => drilledChapter.milestoneIds.includes(m.id))
     : filteredMilestones
@@ -1841,8 +1941,8 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   // ── Idle / "watch" mode ───────────────────────────────────────────────────────
   // Auto-tours the timeline at the 'weeks' zoom, hopping through the on-screen
   // milestones (respecting active filters) with the onboarding ambient playing.
-  const viewRef    = useRef({ zoom, panMs, clustering })
-  viewRef.current  = { zoom, panMs, clustering }
+  const viewRef    = useRef({ zoom, panMs: viewPanMs, clustering })
+  viewRef.current  = { zoom, panMs: viewPanMs, clustering }
   const preIdleRef = useRef(null)
 
   // Watch-mode theme: 'all' (full timeline — also the auto-start default),
@@ -1913,7 +2013,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
       preIdleRef.current = { ...viewRef.current }
       setSelectedId(null)
       setHighlightsActive(false)
-      setZoom('weeks')
+      applyZoom('weeks')
       // Unclusters so every event is visited individually (clustered events would
       // otherwise be hidden behind a badge and skipped). Bare setter — does not
       // persist; the saved value is restored on exit.
@@ -1939,11 +2039,13 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
       const prev = preIdleRef.current
       preIdleRef.current = null
       if (prev) {
-        setZoom(prev.zoom)
+        // The home range is a place of its own, so go straight back to it.
+        if (prev.zoom === 'range') timelineRef.current?.jumpToPan(prev.panMs)
+        applyZoom(prev.zoom)
         setClustering(prev.clustering)
         // panToMs (not a bare setPanMs) cancels any in-flight hop animation so
         // it can't overwrite the restored position on the next frame.
-        timelineRef.current?.panToMs(Date.now() + prev.panMs)
+        if (prev.zoom !== 'range') timelineRef.current?.panToMs(Date.now() + prev.panMs)
       }
       setWatchTheme('all')   // auto-start always tours the full timeline
     },
@@ -2115,7 +2217,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
                 </button>
                 {zoomOpen && (
                   <div className="zoom-dropdown">
-                    {[...ZOOM_LEVELS, 'custom'].map(z => (
+                    {zoomChoices.map(z => (
                       <button key={z}
                         className={`zoom-dropdown-item ${zoom === z ? 'active' : ''}`}
                         onClick={() => { handleZoom(z); setZoomOpen(false) }}>
@@ -2130,7 +2232,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
                   <span>±</span>
                   <input ref={customInputRef} autoFocus={!drilledChapter && !pinchToCustomRef.current}
                     className="custom-zoom-input" type="number" min="1" max="200"
-                    value={customYears}
+                    value={Math.round(customYears * 10) / 10}
                     onChange={e => {
                       const v = parseInt(e.target.value, 10)
                       if (!isNaN(v)) setCustomYears(Math.max(1, Math.min(200, v)))
@@ -2157,14 +2259,11 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
             <>
               <div className="zoom-row">
                 <div className="zoom-tabs">
-                  {ZOOM_LEVELS.map(z => (
+                  {zoomChoices.map(z => (
                     <button key={z}
                       className={`zoom-tab ${zoom === z ? 'active' : ''}`}
                       onClick={() => handleZoom(z)}>{ZOOM_LABELS[z] ?? z}</button>
                   ))}
-                  <button
-                    className={`zoom-tab ${zoom === 'custom' ? 'active' : ''}`}
-                    onClick={() => handleZoom('custom')}>{t('zoomLabelCustom')}</button>
                 </div>
                 <div className="zoom-indicator">
                   {zoom === 'custom' ? (
@@ -2172,7 +2271,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
                       <span>±</span>
                       <input ref={customInputRef} autoFocus={!drilledChapter && !pinchToCustomRef.current}
                         className="custom-zoom-input" type="number" min="1" max="200"
-                        value={customYears}
+                        value={Math.round(customYears * 10) / 10}
                         onChange={e => {
                           const v = parseInt(e.target.value, 10)
                           if (!isNaN(v)) setCustomYears(Math.max(1, Math.min(200, v)))
@@ -2271,12 +2370,12 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
             chapters={allChapters}
             categoryFilter={filter}
             birthDateOf={birthDateOf}
-            zoom={zoom}
+            zoom={viewZoom}
             customHalfMs={customHalfMs}
             viewMode={viewMode}
             remPx={parseInt(TEXT_SIZES[textSize], 10)}
-            panMs={panMs}
-            onPanMs={setPanMs}
+            panMs={viewPanMs}
+            onPanMs={handlePan}
             onMilestoneClick={(m, life) => setCompareDetail({ m, life })}
             onChapterClick={handleCompareChapter}
             onClose={() => setComparing(false)}
@@ -2309,7 +2408,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
             ref={timelineRef}
             milestones={drillMilestones}
             chapters={drillChapters}
-            zoom={zoom}
+            zoom={viewZoom}
             textSize={textSize}
             customHalfMs={customHalfMs}
             highlightedIds={timelineHighlighted}
@@ -2320,8 +2419,8 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
             // or an edit never saves that date.
             onChapterClick={c => handleChapterClick(chapters.find(x => x.id === c.id) ?? c)}
             onChapterDoubleClick={c => openChapterEdit(chapters.find(x => x.id === c.id) ?? c)}
-            panMs={panMs}
-            onPanMs={setPanMs}
+            panMs={viewPanMs}
+            onPanMs={handlePan}
             onPinch={handlePinch}
             viewMode={viewMode}
             onClusterClick={handleClusterClick}
@@ -2356,10 +2455,10 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
         <MinimapBar
           milestones={filteredMilestones}
           chapters={endAtDeath(chapters)}
-          panMs={panMs}
-          onPanDirect={setPanMs}
+          panMs={viewPanMs}
+          onPanDirect={handlePan}
           panToMs={(ms) => timelineRef.current?.panToMs(ms)}
-          zoom={zoom}
+          zoom={viewZoom}
           customHalfMs={customHalfMs}
           viewMode={viewMode}
         />
