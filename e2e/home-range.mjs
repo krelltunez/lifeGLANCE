@@ -111,6 +111,13 @@ async function desktop() {
   await page.keyboard.press('ArrowDown'); await settle(page); v = await view(page)
   check('zooming out goes wider', v.active === 'decades', v)
 
+  for (const name of ['years', 'decades', 'custom']) {
+    await tab(page, 'full range'); await settle(page)
+    await tab(page, name); await settle(page); v = await view(page)
+    check(`picking ${name} goes to today`, v.active === name && near((v.from + v.to) / 2, nowYear), v)
+    await page.evaluate(() => document.activeElement?.blur())
+  }
+
   await tab(page, 'full range'); await settle(page)
   await page.keyboard.press('p'); await settle(page); v = await view(page)
   check('past view leaves it', v.active === 'custom' && near(v.from + 0.88 * 81, nowYear), v)
