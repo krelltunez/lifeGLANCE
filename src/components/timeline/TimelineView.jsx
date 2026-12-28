@@ -510,7 +510,9 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
     applyZoom('range')
   }, [applyZoom])
 
-  const handleZoom = useCallback((newZoom) => {
+  // Picking another view on the home range goes to today, since the range may be
+  // centered far from it. Zooming a step (keepPlace) stays on what is on screen.
+  const handleZoom = useCallback((newZoom, { keepPlace = false } = {}) => {
     if (newZoom === zoomRef.current) return
     viewMovedRef.current = true
     pinchToCustomRef.current = false // deliberate zoom pick → the custom input may autofocus
@@ -523,7 +525,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
         if (range) showHomeRange(range)
         return
       }
-      if (zoomRef.current === 'range') setPanMs(pan)
+      if (zoomRef.current === 'range') setPanMs(keepPlace ? pan : 0)
       applyZoom(newZoom)
     }, ZOOM_ANIM_MS)
   }, [customYears, applyZoom, showHomeRange])
@@ -534,7 +536,7 @@ export default function TimelineView({ milestones, setMilestones, chapters, setC
   // One level in (1) or out (-1) from what is on screen. False at the end.
   const stepZoom = useCallback((dir) => {
     const next = stepZoomLevel(zoomRef.current, dir, viewStateRef.current.halfMs)
-    if (next) handleZoomRef.current(next)
+    if (next) handleZoomRef.current(next, { keepPlace: true })
     return !!next
   }, [])
 
