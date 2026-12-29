@@ -59,7 +59,9 @@ fi
 # ── Dependencies ────────────────────────────────────────────────────────────
 echo "==> Installing npm dependencies..."
 cd "$SCRIPT_DIR"
-npm install
+# Not `npm install`: that can rewrite package-lock.json, and a release should be
+# built from exactly the versions committed there.
+npm ci
 
 # ── Clean ──────────────────────────────────────────────────────────────────
 if $FULL_CLEAN; then
